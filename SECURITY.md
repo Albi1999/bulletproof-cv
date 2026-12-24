@@ -1,7 +1,7 @@
 # Security
 
 Please report a vulnerability [in private](https://github.com/Albi1999/bulletproof-cv/security/advisories/new),
-not in a public issue. Only the latest version on `main` gets fixes.
+not in a public issue. Only the latest release gets fixes.
 
 ## What runs on every change
 

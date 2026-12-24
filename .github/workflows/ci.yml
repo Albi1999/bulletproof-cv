@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never stop a release halfway
 
 # Actions are pinned to a commit, and dependencies are installed from the lockfiles.
 jobs:
@@ -89,3 +89,31 @@ jobs:
           path: |
             frontend/playwright-report
             frontend/test-results
+
+  # Reads the commit messages since the last tag. Only feat, fix, perf and breaking changes release.
+  release:
+    name: Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the tag and the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Tag and publish the release
+        working-directory: backend
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on: the run of the newer commit will release"
+            exit 0
+          fi
+          uv run --locked --only-group release semantic-release version --no-commit --no-changelog
