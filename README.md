@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml/badge.svg)](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml)
 [![Security](https://github.com/Albi1999/bulletproof-cv/actions/workflows/security.yml/badge.svg)](https://github.com/Albi1999/bulletproof-cv/actions/workflows/security.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-14532d.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-14532d.svg)](LICENSE)
 
 **AI-tailored CVs where every bullet has a proof.** AI proposes, you confirm, code enforces.
 
@@ -114,4 +114,10 @@ ideas to start from and explains how to set up the project.
 
 ## License
 
-[MIT](LICENSE)
+Copyright © 2026 Alberto Calabrese. Released under the [GNU AGPL, version 3](LICENSE): you may use,
+change and share it, also at work. If you distribute a changed version, or let others use one over a
+network, you must give them its source code under the same license.
+
+- **The CVs you make are yours.** The license does not cover them.
+- **The PDF templates keep their own permissive licenses**, listed in
+  [docs/templates.md](docs/templates.md), so you can adapt them freely.
