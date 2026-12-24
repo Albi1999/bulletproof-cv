@@ -82,8 +82,11 @@ export interface ExtractReport {
 export interface Settings {
   provider: "none" | "api" | "command" | "demo";
   base_url: string;
-  model: string;
+  model: string; // provider/model
+  saved_keys: string[]; // owners only: the backend never sends a key
 }
+
+export type SettingsChange = Omit<Settings, "saved_keys"> & { api_key?: string };
 
 export interface Status {
   version: string;
@@ -116,7 +119,9 @@ const seg = encodeURIComponent;
 export const api = {
   status: () => request<Status>("GET", "/status"),
   settings: () => request<Settings>("GET", "/settings"),
-  saveSettings: (settings: Settings) => request<Settings>("PUT", "/settings", settings),
+  saveSettings: (settings: SettingsChange) => request<Settings>("PUT", "/settings", settings),
+  testModel: () => request<{ answer: string }>("POST", "/settings/test"),
+  models: () => request<Record<string, string[]>>("GET", "/models"),
   profile: () => request<Profile>("GET", "/profile"),
   saveProfile: (profile: Profile) => request<Profile>("PUT", "/profile", profile),
   context: () => request<{ name: string; size: number }[]>("GET", "/context"),

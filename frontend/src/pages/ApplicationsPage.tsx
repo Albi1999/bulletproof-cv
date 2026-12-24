@@ -4,10 +4,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Preview, SelectionEditor } from "../components/SelectionEditor";
 import { Badge, Button, Card, Field, Issues, Page } from "../components/ui";
 import { api, type Application, type ApplicationView, type Keywords } from "../lib/api";
+import { useI18n, type Key } from "../lib/i18n";
 import { useAction, useResource } from "../lib/hooks";
 import { slug } from "../lib/text";
 
 export function ApplicationsPage() {
+  const { t } = useI18n();
   const list = useResource(api.applications);
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -16,11 +18,11 @@ export function ApplicationsPage() {
 
   return (
     <Page
-      title="Applications"
-      subtitle="Paste a job ad. The model picks among your confirmed facts, and tells you what you are missing."
+      title={t("Applications")}
+      subtitle={t("Paste a job ad. The model picks among your confirmed facts, and tells you what you are missing.")}
       error={error ?? list.error}
     >
-      <Card title="New application">
+      <Card title={t("New application")}>
         <form
           className="space-y-4"
           onSubmit={(e) => {
@@ -31,22 +33,22 @@ export function ApplicationsPage() {
             });
           }}
         >
-          <Field label="Company and role">
+          <Field label={t("Company and role")}>
             <input required value={name} placeholder="Acme backend" onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Job ad">
+          <Field label={t("Job ad")}>
             <textarea required rows={8} value={ad} onChange={(e) => setAd(e.target.value)} />
           </Field>
-          <Button type="submit" disabled={busy}>{busy ? "Selecting facts..." : "Tailor my CV"}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t("Selecting facts...") : t("Tailor my CV")}</Button>
         </form>
       </Card>
       {!!list.data?.length && (
-        <Card title="Your applications">
-          <ul aria-label="Applications" className="divide-y divide-line">
+        <Card title={t("Your applications")}>
+          <ul aria-label={t("Applications")} className="divide-y divide-line">
             {list.data.map((a) => (
               <li key={a.name} className="flex items-center gap-3 py-2 text-sm">
                 <Link className="flex-1 text-accent underline" to={`/applications/${a.name}`}>{a.name}</Link>
-                <Badge tone={a.status === "approved" ? "green" : "amber"}>{a.status}</Badge>
+                <Badge tone={a.status === "approved" ? "green" : "amber"}>{t(a.status)}</Badge>
               </li>
             ))}
           </ul>
@@ -57,18 +59,19 @@ export function ApplicationsPage() {
 }
 
 function KeywordCard({ keywords }: { keywords: Keywords }) {
-  const rows: [string, string[]][] = [
+  const { t } = useI18n();
+  const rows: [Key, string[]][] = [
     ["In your CV", keywords.present],
     ["In confirmed facts, not in this CV", keywords.addable],
     ["Only in facts you have not confirmed", keywords.pending],
     ["Not in your archive: real gaps", keywords.gaps],
   ];
   return (
-    <Card title={`Keyword coverage: ${keywords.coverage}%`}>
+    <Card title={t("Keyword coverage: {n}%", { n: keywords.coverage })}>
       <dl className="space-y-2 text-sm">
         {rows.filter(([, terms]) => terms.length).map(([label, terms]) => (
           <div key={label}>
-            <dt className="text-muted">{label}</dt>
+            <dt className="text-muted">{t(label)}</dt>
             <dd>{terms.join(", ")}</dd>
           </div>
         ))}
@@ -78,6 +81,7 @@ function KeywordCard({ keywords }: { keywords: Keywords }) {
 }
 
 export function ApplicationPage() {
+  const { t } = useI18n();
   const { name = "" } = useParams();
   const { data, error: loadError, setData } = useResource(
     () => Promise.all([api.application(name), api.facts(), api.profile()]),
@@ -87,7 +91,7 @@ export function ApplicationPage() {
   const [version, setVersion] = useState(0);
   const { busy, error, run } = useAction();
 
-  if (!data) return <Page title={name} subtitle="Checking..." error={loadError}>{null}</Page>;
+  if (!data) return <Page title={name} subtitle={t("Checking...")} error={loadError}>{null}</Page>;
   const [view, facts, profile] = data;
   const { application, report } = view;
   const current = draft ?? application;
@@ -102,42 +106,42 @@ export function ApplicationPage() {
   return (
     <Page
       title={name}
-      subtitle={`Based on ${application.base}. ${application.rationale}`}
+      subtitle={`${t("Based on {base}.", { base: application.base })} ${application.rationale}`}
       error={error}
       actions={
         report.final && !draft ? (
-          <a className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-white" href={pdf} download={`${name}.pdf`}>
-            Download final PDF
+          <a className="rounded-md bg-accent px-3 py-2 text-sm font-medium text-on-accent" href={pdf} download={`${name}.pdf`}>
+            {t("Download final PDF")}
           </a>
         ) : draft ? (
           <Button disabled={busy} onClick={() => run(async () => show(await api.saveApplication(draft)))}>
-            Save changes
+            {t("Save changes")}
           </Button>
         ) : (
           <Button disabled={busy || blocked} onClick={() => run(async () => show(await api.approve(name)))}>
-            I checked it: approve
+            {t("I checked it: approve")}
           </Button>
         )
       }
     >
       <div className="grid gap-6 xl:grid-cols-2">
         <div className="space-y-6">
-          <Card title="Checks">
+          <Card title={t("Checks")}>
             <p className="mb-3 flex items-center gap-2 text-sm">
-              <Badge tone={report.final ? "green" : "amber"}>{report.final ? "final" : "draft"}</Badge>
-              {report.pages} page{report.pages === 1 ? "" : "s"}
+              <Badge tone={report.final ? "green" : "amber"}>{t(report.final ? "final" : "draft")}</Badge>
+              {t("Pages: {n}", { n: report.pages })}
             </p>
             <Issues issues={report.issues} />
           </Card>
           {application.gaps.length > 0 && (
-            <Card title="What you are missing">
-              <ul aria-label="Gaps" className="list-disc pl-5 text-sm">
+            <Card title={t("What you are missing")}>
+              <ul aria-label={t("Gaps")} className="list-disc pl-5 text-sm">
                 {application.gaps.map((gap) => <li key={gap}>{gap}</li>)}
               </ul>
             </Card>
           )}
           {report.keywords && <KeywordCard keywords={report.keywords} />}
-          <Card title="Content">
+          <Card title={t("Content")}>
             <SelectionEditor value={current} onChange={setDraft} facts={facts} profile={profile} />
           </Card>
         </div>

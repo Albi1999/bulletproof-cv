@@ -26,7 +26,7 @@ test("documents become proposals, and an invented claim is dropped", async ({ pa
   });
   await expect(page.getByRole("list", { name: "Documents" })).toContainText("side-project.md");
   await page.getByRole("button", { name: "Find facts" }).click();
-  await expect(page.getByRole("status")).toContainText("7 new facts proposed");
+  await expect(page.getByRole("status")).toContainText("New facts proposed: 7.");
   await expect(page.getByText("Increased revenue by 300%.").first()).toBeVisible();
   await shot(page, "documents");
 });

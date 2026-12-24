@@ -6,6 +6,7 @@ import { fact, profile, variant, view } from "../test/data";
 import { failure, mockApi } from "../test/fetch";
 import { renderAt } from "../test/render";
 import { withIds } from "./ProfilePage";
+import { keyOwner } from "./SettingsPage";
 
 describe("profile", () => {
   it("saves edits, links new contacts and gives new jobs an id", async () => {
@@ -41,7 +42,7 @@ describe("documents", () => {
     await waitFor(() => expect(calls.some((c) => c.key === "POST /context" && c.body instanceof FormData)).toBe(true));
     await userEvent.click(await screen.findByRole("button", { name: "Find facts" }));
     expect(await screen.findByText("Increased revenue by 300%.")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("1 new facts proposed");
+    expect(screen.getByRole("status")).toHaveTextContent("New facts proposed: 1.");
     expect(screen.getByText("x.pdf: no text")).toBeInTheDocument();
   });
 
@@ -160,19 +161,74 @@ describe("applications", () => {
 });
 
 describe("settings", () => {
-  it("fills a preset and saves without asking for a key", async () => {
+  const settings = { provider: "none", base_url: "", model: "", saved_keys: [] as string[] };
+  const status = { version: "0.1.0", workspace: "/tmp/ws", provider: "none", facts: {} };
+
+  it("saves a key, tests the model and never shows the key again", async () => {
+    let saved = settings;
     const calls = mockApi({
-      "GET /settings": { provider: "none", base_url: "", model: "" },
-      "GET /status": { version: "0.1.0", workspace: "/tmp/ws", provider: "none", facts: {} },
-      "PUT /settings": (body: unknown) => body,
+      "GET /settings": settings,
+      "GET /status": status,
+      "GET /models": { mistral: ["mistral-large"], openai: ["gpt"] },
+      "PUT /settings": (body: unknown) => {
+        const { api_key, ...rest } = body as typeof settings & { api_key?: string };
+        saved = { ...rest, saved_keys: api_key ? ["mistral"] : [] };
+        return saved;
+      },
+      "POST /settings/test": { answer: "ready" },
     });
     renderAt("/settings");
-    await userEvent.selectOptions(await screen.findByLabelText("Provider"), "api");
-    await userEvent.click(screen.getByRole("button", { name: "Ollama (local)" }));
-    await userEvent.type(screen.getByLabelText("Model name"), "some-model");
-    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(calls.at(-1)!.body).toEqual({ provider: "api", base_url: "http://localhost:11434/v1", model: "some-model" });
-    expect(screen.getByText("BULLETPROOF_API_KEY")).toBeInTheDocument();
+    await userEvent.selectOptions(await screen.findByLabelText("How to run the model"), "api");
+    await userEvent.click(screen.getByRole("button", { name: "Mistral" }));
+    await userEvent.type(screen.getByLabelText("Model name"), "mistral-large");
+    await userEvent.type(screen.getByLabelText("API key"), "sk-secret");
+    await userEvent.click(screen.getByRole("button", { name: "Save and test" }));
+    expect(await screen.findByText("The model answered: ready")).toBeInTheDocument();
+    expect(calls.find((c) => c.key === "PUT /settings")!.body).toEqual({
+      provider: "api",
+      base_url: "",
+      model: "mistral/mistral-large",
+      api_key: "sk-secret",
+    });
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove the saved key" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove the saved key" })).not.toBeInTheDocument());
+    expect(calls.at(-1)!.body).toMatchObject({ api_key: "" });
+  });
+
+  it("fills in the address of a local model", async () => {
+    mockApi({
+      "GET /settings": { ...settings, provider: "api", model: "openai/gpt" },
+      "GET /status": status,
+      "GET /models": {},
+    });
+    renderAt("/settings");
+    expect(await screen.findByLabelText("Model name")).toHaveValue("gpt");
+    await userEvent.click(screen.getByRole("button", { name: "Ollama" }));
+    expect(screen.getByLabelText(/Base URL/)).toHaveValue("http://localhost:11434");
+    expect(screen.getByLabelText("Model name")).toHaveValue("");
+  });
+
+  it("keeps keys apart by host, like the backend", () => {
+    expect(keyOwner("openai", "")).toBe("openai");
+    expect(keyOwner("openai", "https://llm.example/v1")).toBe("openai@llm.example");
+  });
+
+  it("switches language and theme at once and remembers them", async () => {
+    mockApi({
+      "GET /settings": settings,
+      "GET /status": status,
+      "PUT /settings": failure("Unknown provider: x", 502),
+    });
+    renderAt("/settings");
+    await userEvent.selectOptions(await screen.findByLabelText("Theme"), "dark");
+    await userEvent.selectOptions(screen.getByLabelText("Language"), "it");
+    expect(screen.getByRole("heading", { name: "Impostazioni" })).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute("lang", "it");
+    expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+    expect(JSON.parse(localStorage.getItem("bulletproof-preferences")!)).toEqual({ language: "it", theme: "dark" });
+    await userEvent.click(await screen.findByRole("button", { name: "Salva impostazioni" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fornitore sconosciuto: x");
   });
 });

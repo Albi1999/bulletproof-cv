@@ -2,6 +2,7 @@ import clsx from "clsx";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import type { Issue } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 
 export function Button({
   variant = "primary",
@@ -14,7 +15,7 @@ export function Button({
       className={clsx(
         "inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition",
         "disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent",
-        variant === "primary" && "bg-accent text-white hover:bg-green-800",
+        variant === "primary" && "bg-accent text-on-accent hover:opacity-90",
         variant === "ghost" && "border border-line bg-card hover:bg-paper",
         className,
       )}
@@ -24,10 +25,10 @@ export function Button({
 }
 
 const TONES = {
-  green: "bg-green-50 text-green-900 ring-green-700/30",
-  amber: "bg-amber-50 text-amber-900 ring-amber-700/30",
-  red: "bg-red-50 text-red-900 ring-red-700/30",
-  slate: "bg-stone-100 text-stone-700 ring-stone-500/30",
+  green: "bg-ok-soft text-ok ring-ok/30",
+  amber: "bg-warn-soft text-warn ring-warn/30",
+  red: "bg-bad-soft text-bad ring-bad/30",
+  slate: "bg-paper text-muted ring-line",
 };
 
 export function Badge({ tone = "slate", children }: { tone?: keyof typeof TONES; children: ReactNode }) {
@@ -51,6 +52,7 @@ export function Page({
   error?: string;
   children: ReactNode;
 }) {
+  const { server } = useI18n();
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-8 py-6">
@@ -62,8 +64,8 @@ export function Page({
       </header>
       <div className="flex-1 space-y-6 overflow-y-auto px-8 py-6">
         {error && (
-          <p role="alert" className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
-            {error}
+          <p role="alert" className="rounded-md border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad">
+            {server(error)}
           </p>
         )}
         {children}
@@ -91,13 +93,14 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export function Issues({ issues }: { issues: Issue[] }) {
-  if (!issues.length) return <p className="text-sm text-green-900">Every check passed.</p>;
+  const { t, server } = useI18n();
+  if (!issues.length) return <p className="text-sm text-ok">{t("Every check passed.")}</p>;
   return (
-    <ul aria-label="Checks" className="space-y-2 text-sm">
+    <ul aria-label={t("Checks")} className="space-y-2 text-sm">
       {issues.map((issue) => (
         <li key={issue.code + issue.message} className="flex gap-2">
-          <Badge tone={issue.level === "error" ? "red" : "amber"}>{issue.level}</Badge>
-          <span>{issue.message}</span>
+          <Badge tone={issue.level === "error" ? "red" : "amber"}>{t(issue.level)}</Badge>
+          <span>{server(issue.message)}</span>
         </li>
       ))}
     </ul>

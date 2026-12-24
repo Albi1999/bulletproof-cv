@@ -1,4 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 // The browser drives the built app, served by the real backend in offline demo mode.
@@ -20,6 +22,8 @@ export default defineConfig({
   webServer: {
     command: `${python} -c "from bulletproof.cli import app; app()" demo --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/api/status`,
+    // Keys saved by the tests must not touch the real ones.
+    env: { XDG_CONFIG_HOME: mkdtempSync(join(tmpdir(), "bulletproof-e2e-")) },
     timeout: 60_000,
     reuseExistingServer: false,
   },

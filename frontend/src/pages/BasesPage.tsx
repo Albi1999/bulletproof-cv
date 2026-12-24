@@ -3,10 +3,12 @@ import { useState } from "react";
 import { Preview, SelectionEditor } from "../components/SelectionEditor";
 import { Button, Card, Field, Page } from "../components/ui";
 import { api, type Variant } from "../lib/api";
+import { useI18n } from "../lib/i18n";
 import { useAction, useResource } from "../lib/hooks";
 import { slug } from "../lib/text";
 
 export function BasesPage() {
+  const { t } = useI18n();
   const { data, error: loadError, refresh } = useResource(() =>
     Promise.all([api.variants(), api.facts(), api.profile()]),
   );
@@ -19,8 +21,8 @@ export function BasesPage() {
 
   return (
     <Page
-      title="Base CVs"
-      subtitle="Your honest profile from one angle. Applications start from a base and may add only a few facts."
+      title={t("Base CVs")}
+      subtitle={t("Your honest profile from one angle. Applications start from a base and may add only a few facts.")}
       error={error ?? loadError}
     >
       <form
@@ -35,13 +37,13 @@ export function BasesPage() {
           });
         }}
       >
-        <Field label="Name of a new base CV">
+        <Field label={t("Name of a new base CV")}>
           <input value={name} placeholder="general" onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Button type="submit" disabled={busy}>Create from confirmed facts</Button>
+        <Button type="submit" disabled={busy}>{t("Create from confirmed facts")}</Button>
       </form>
       {variants && variants.length > 1 && (
-        <Field label="Base CV">
+        <Field label={t("Base CV")}>
           <select
             className="max-w-xs"
             value={current?.name}
@@ -66,7 +68,7 @@ export function BasesPage() {
                 })
               }
             >
-              Save base CV
+              {t("Save base CV")}
             </Button>
           </Card>
           <Preview path={`/variants/${current.name}`} version={version} />

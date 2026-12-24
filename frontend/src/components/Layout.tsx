@@ -2,7 +2,9 @@ import clsx from "clsx";
 import { Archive, BriefcaseBusiness, FileText, FolderOpen, Settings2, UserRound, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
-const NAV: { to: string; label: string; icon: LucideIcon }[] = [
+import { useI18n, type Key } from "../lib/i18n";
+
+const NAV: { to: string; label: Key; icon: LucideIcon }[] = [
   { to: "/profile", label: "Profile", icon: UserRound },
   { to: "/context", label: "Documents", icon: FolderOpen },
   { to: "/facts", label: "Facts", icon: Archive },
@@ -12,6 +14,7 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
 ];
 
 export function Layout() {
+  const { t } = useI18n();
   return (
     <div className="flex h-full max-md:flex-col">
       <aside className="flex shrink-0 flex-col border-line bg-card max-md:border-b md:w-56 md:border-r">
@@ -19,7 +22,7 @@ export function Layout() {
           <img src="/favicon.svg" alt="" className="size-7" />
           <span className="font-serif text-lg font-semibold">Bulletproof CV</span>
         </div>
-        <nav aria-label="Main" className="flex gap-1 px-3 max-md:overflow-x-auto max-md:pb-3 md:flex-col">
+        <nav aria-label={t("Main")} className="flex gap-1 px-3 max-md:overflow-x-auto max-md:pb-3 md:flex-col">
           {NAV.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -32,12 +35,12 @@ export function Layout() {
               }
             >
               <Icon className="size-4" aria-hidden />
-              {label}
+              {t(label)}
             </NavLink>
           ))}
         </nav>
         <p className="mt-auto px-5 py-4 text-xs text-muted max-md:hidden">
-          Your files stay in your workspace. Only the text you send to a model leaves it.
+          {t("Your files stay in your workspace. Only the text you send to a model leaves it.")}
         </p>
       </aside>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
