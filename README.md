@@ -39,7 +39,19 @@ bulletproof serve
 4. **Base CVs.** Make one honest CV for each angle you apply with.
 5. **Applications.** Paste a job ad, read the gaps, approve, download the PDF.
 
+CVs are in English by default, or in Italian if you choose it. Translations follow the same rule as
+facts: the model proposes them, you confirm them.
+
 ![Reviewing proposed facts](docs/images/facts.png)
+
+## Pick a look
+
+![The template gallery](docs/images/templates.png)
+
+Four templates are included, three of them based on public ones. Add others from the hundred or so on
+[Typst Universe](https://typst.app/universe/search/?category=cv), or write your own. A template is
+accepted only if it shows the whole CV and adds no text of its own. See
+[docs/templates.md](docs/templates.md).
 
 ## Pick your model
 
@@ -63,7 +75,7 @@ bulletproof add old-cv.pdf notes.md     # copy documents into the workspace
 bulletproof extract                     # the model proposes facts
 bulletproof review                      # you confirm or reject them
 bulletproof base general                # base CV from confirmed facts
-bulletproof tailor acme-backend ad.md   # select facts for a job ad
+bulletproof tailor acme-backend ad.md   # select facts for a job ad; --language it for Italian
 bulletproof build acme-backend          # PDF and checks; exits with 1 if a rule is broken
 bulletproof approve acme-backend        # you sign off; the draft mark goes away
 ```

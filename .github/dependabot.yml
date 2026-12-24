@@ -12,7 +12,9 @@ updates:
     directory: /frontend
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
-    groups: { npm: { patterns: ["*"], update-types: [minor, patch] } }
+    groups:
+      vitest: { patterns: ["vitest", "@vitest/*"] } # they must have the same version
+      npm: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
