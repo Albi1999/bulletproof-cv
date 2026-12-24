@@ -15,6 +15,20 @@
 #let language-line = cv.languages.join("  |  ")
 #let issued(c) = (c.name, c.issuer).filter(x => x != "").join(", ")
 
+// The person's photo, or nothing. Crops to a circle; use `radius: 0pt` for a square.
+#let photo(size: 2.3cm, radius: 50%) = if cv.photo != none {
+  box(
+    width: size, height: size, radius: radius, clip: true,
+    image(bytes(cv.photo), width: size, height: size, fit: "cover", alt: cv.name),
+  )
+}
+
+// The badge of a certification, or nothing. Put it before the name.
+#let badge(c, height: 0.85cm) = if c.badge != none {
+  box(height: height, baseline: 35%, image(bytes(c.badge), height: height, alt: c.name))
+  h(0.6em)
+}
+
 // Apply first, with `#show: marked`. Marks drafts, and keeps the text readable by parsers.
 #let marked(body) = {
   set document(title: cv.name + " - CV", author: cv.name)

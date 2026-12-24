@@ -143,6 +143,15 @@ export const it = {
   "Upload a .typ file": "Carica un file .typ",
   "Added: {name}": "Aggiunto: {name}",
 
+  // Pictures
+  "Photo and badges": "Foto e badge",
+  "Optional. Each CV decides whether to show them, and new CVs start without the photo: in some countries it is discouraged. Pictures are never sent to a model.":
+    "Facoltativi. Ogni CV decide se mostrarli, e i nuovi CV partono senza foto: in alcuni Paesi è sconsigliata. Le immagini non vengono mai inviate a un modello.",
+  Photo: "Foto",
+  "Upload: {name}": "Carica: {name}",
+  "Show my photo": "Mostra la mia foto",
+  "Show certification badges": "Mostra i badge delle certificazioni",
+
   // Settings
   "Appearance, language and the model that reads your documents.":
     "Aspetto, lingua e modello che legge i tuoi documenti.",
@@ -221,6 +230,10 @@ export const serverIt: Record<string, string> = {
     "Scrivi il pacchetto come nome o nome:1.2.3, oppure incolla la sua pagina Typst",
   "The offline demo cannot do this: choose a model in Settings":
     "La demo offline non può farlo: scegli un modello nelle Impostazioni",
+  "The picture is too large": "L'immagine è troppo grande",
+  "The picture cannot be read. Use PNG, JPEG or WebP": "Impossibile leggere l'immagine. Usa PNG, JPEG o WebP",
+  "There is no picture named {name}": "Non esiste un'immagine con nome {name}",
+  "This template does not show your photo or a badge": "Questo template non mostra la foto o un badge",
   "There are no documents to read: add some to context/ first": "Non ci sono documenti da leggere: prima aggiungine qualcuno",
   "Confirm some facts first": "Prima conferma qualche fatto",
   "The job ad is empty": "L'annuncio è vuoto",

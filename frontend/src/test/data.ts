@@ -2,6 +2,7 @@ import type { Application, ApplicationView, Fact, Profile, Template, Variant } f
 
 export const profile: Profile = {
   name: "Robin Vale",
+  photo: "",
   contacts: [{ label: "robin@example.com", url: "mailto:robin@example.com" }],
   experience: [{ id: "job", title: "Engineer", organization: "Northwind", location: "", start: "2023", end: "" }],
   education: [],
@@ -33,6 +34,8 @@ export const variant: Variant = {
   title: "General",
   language: "en",
   template: "classic",
+  show_photo: false,
+  show_badges: true,
   summary: "",
   sections: ["experience"],
   bullets: { job: ["api"] },

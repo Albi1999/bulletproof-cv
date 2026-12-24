@@ -66,6 +66,30 @@ export function SelectionEditor<T extends Variant>({
             {templates.map((item) => <option key={item.name} value={item.name}>{item.title}</option>)}
           </select>
         </Field>
+        <div className="flex flex-col justify-end gap-1 text-sm">
+          {profile.photo && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-accent"
+                checked={value.show_photo}
+                onChange={(e) => onChange({ ...value, show_photo: e.target.checked })}
+              />
+              {t("Show my photo")}
+            </label>
+          )}
+          {profile.certifications.some((c) => c.badge) && (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="accent-accent"
+                checked={value.show_badges}
+                onChange={(e) => onChange({ ...value, show_badges: e.target.checked })}
+              />
+              {t("Show certification badges")}
+            </label>
+          )}
+        </div>
       </div>
       <Field label={t("Summary (checked against your facts)")}>
         <textarea

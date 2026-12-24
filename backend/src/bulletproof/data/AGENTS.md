@@ -20,6 +20,7 @@ You propose. The owner confirms. The `bulletproof` command enforces the rules.
 | `profile.yaml` | Name, contacts, jobs, degrees, certifications. Fixed facts. |
 | `facts.yaml` | The archive: one entry per claim, with its source and status |
 | `context/` | The owner's raw documents |
+| `images/` | The owner's photo and badges. Do not open them or send them anywhere |
 | `variants/*.yaml` | Base CVs: ordered fact ids per job, plus a summary |
 | `templates/*.typ` | The owner's own PDF templates |
 | `applications/NAME/` | One folder per job ad: `job.md`, `application.yaml`, the PDF |

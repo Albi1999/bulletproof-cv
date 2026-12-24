@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from bulletproof import __version__, engine, keys, templates
+from bulletproof import __version__, engine, images, keys, templates
 from bulletproof.documents import MAX_BYTES, SUPPORTED
 from bulletproof.llm import LLMError, Provider, Task, build_provider, catalog, key_owner
 from bulletproof.models import Application, Fact, Language, Profile, Variant
@@ -153,6 +153,18 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
             ws.save_profile(profile)
         return profile
 
+    @api.post("/images", status_code=201)
+    def add_image(file: UploadFile) -> dict:
+        content = file.file.read(MAX_BYTES + 1)
+        if len(content) > MAX_BYTES:
+            raise HTTPException(413, "The file is too large")
+        with lock:
+            return {"name": images.add(ws, file.filename or "", content)}
+
+    @api.get("/images/{name}")
+    def get_image(name: str) -> FileResponse:
+        return FileResponse(images.find(ws, name))
+
     @api.get("/context")
     def list_context() -> list[dict]:
         return [{"name": p.name, "size": p.stat().st_size} for p in ws.context_files()]
@@ -228,7 +240,7 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
     def urls(pages: list[bytes]) -> list[str]:
         return [f"data:image/png;base64,{b64encode(page).decode()}" for page in pages]
 
-    def images(cv: Variant) -> list[str]:
+    def pages_of(cv: Variant) -> list[str]:
         return urls(engine.preview(ws, cv))
 
     @api.get("/templates")
@@ -254,12 +266,12 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
 
     @api.get("/variants/{name}/preview")
     def variant_preview(name: str) -> list[str]:
-        return images(ws.variant(name))
+        return pages_of(ws.variant(name))
 
     @api.get("/applications/{name}/preview")
     def application_preview(name: str) -> list[str]:
         with lock:
-            return images(ws.application(name))
+            return pages_of(ws.application(name))
 
     @api.get("/applications")
     def list_applications() -> list[Application]:

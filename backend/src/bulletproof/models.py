@@ -36,10 +36,12 @@ class Certification(Model):
     name: str
     issuer: str = ""
     date: str = ""
+    badge: str = ""  # file in images/
 
 
 class Profile(Model):
     name: str = "Your Name"
+    photo: str = ""  # file in images/; each CV decides whether to show it
     contacts: list[Link] = []
     experience: list[Position] = []
     education: list[Position] = []
@@ -98,6 +100,8 @@ class Variant(Model):
     title: str = ""
     language: Language = "en"
     template: str = "classic"
+    show_photo: bool = False  # in some countries a photo counts against you
+    show_badges: bool = True
     summary: str = ""
     sections: list[str] = list(SECTIONS)
     bullets: dict[str, list[str]] = {}  # position id -> ordered fact ids

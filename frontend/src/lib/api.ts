@@ -48,10 +48,11 @@ export interface Position {
 
 export interface Profile {
   name: string;
+  photo: string;
   contacts: { label: string; url: string | null }[];
   experience: Position[];
   education: Position[];
-  certifications: { name: string; issuer: string; date: string }[];
+  certifications: { name: string; issuer: string; date: string; badge: string }[];
   languages: string[];
   translations: Partial<Record<Language, Record<string, string>>>;
 }
@@ -61,6 +62,8 @@ export interface Variant {
   title: string;
   language: Language;
   template: string;
+  show_photo: boolean;
+  show_badges: boolean;
   summary: string;
   sections: string[];
   bullets: Record<string, string[]>;
@@ -150,6 +153,11 @@ export const api = {
     const form = new FormData();
     form.append("file", file);
     return request<{ name: string }>("POST", "/context", form);
+  },
+  addImage: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ name: string }>("POST", "/images", form);
   },
   extract: () => request<ExtractReport>("POST", "/extract"),
   facts: () => request<Fact[]>("GET", "/facts"),

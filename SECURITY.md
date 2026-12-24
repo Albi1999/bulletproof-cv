@@ -14,6 +14,9 @@ not in a public issue. Only the latest version on `main` gets fixes.
 | Secrets, in the whole history | Gitleaks |
 | Workflow mistakes | zizmor |
 
+An advisory that does not affect the app can be excepted in `backend/osv-scanner.toml`, with a reason
+and an end date.
+
 The scans also run every week, because new advisories appear for code that did not change. Actions
 are pinned to a commit, dependencies to a lockfile. Dependabot waits a week before it proposes an
 ordinary update, and does not wait for security updates.
