@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import tempfile
@@ -9,6 +10,7 @@ from importlib import resources
 from pathlib import Path
 
 import typst
+from pypdf import PdfReader
 
 from bulletproof.documents import pdf_text
 from bulletproof.languages import COMMON, LABELS
@@ -22,8 +24,20 @@ class RenderError(Exception):
     pass
 
 
-def document(profile: Profile, facts: list[Fact], cv: Variant, paper: str, draft: bool) -> dict:
+def document(
+    profile: Profile,
+    facts: list[Fact],
+    cv: Variant,
+    paper: str,
+    draft: bool,
+    pictures: dict[str, bytes] | None = None,
+) -> dict:
     """The exact data the template receives. Values are inserted as text, never as markup."""
+
+    def picture(name: str, wanted: bool) -> list[int] | None:
+        content = (pictures or {}).get(name) if wanted else None
+        return list(content) if content else None  # Typst builds bytes from numbers
+
     by_id = {f.id: f for f in facts}
     phrases = COMMON.get(cv.language, {}) | profile.translations.get(cv.language, {})
 
@@ -48,7 +62,9 @@ def document(profile: Profile, facts: list[Fact], cv: Variant, paper: str, draft
         "experience": [entry(p) for p in profile.experience],
         "education": [entry(p) for p in profile.education],
         "certifications": [
-            {k: say(v) for k, v in c.model_dump().items()} for c in profile.certifications
+            {k: say(v) for k, v in c.model_dump(exclude={"badge"}).items()}
+            | {"badge": picture(c.badge, cv.show_badges)}
+            for c in profile.certifications
         ],
         "languages": [say(text) for text in profile.languages],
         "skills": [words(i) for i in cv.skills if i in by_id],
@@ -56,6 +72,7 @@ def document(profile: Profile, facts: list[Fact], cv: Variant, paper: str, draft
         "labels": LABELS[cv.language],
         "paper": paper,
         "draft": draft,
+        "photo": picture(profile.photo, cv.show_photo),
     }
     # Templates get only sections with content, so an empty title cannot appear.
     data["sections"] = [s for s in ("summary", *cv.sections) if data[s]]
@@ -104,7 +121,9 @@ def _shown(data: dict) -> list[str]:
         else:
             for item in data[section]:
                 bullets = item.get("bullets", [])
-                texts += [v for k, v in item.items() if k not in ("id", "bullets")] + bullets
+                texts += [
+                    v for k, v in item.items() if k not in ("id", "bullets", "badge")
+                ] + bullets
     if data["draft"]:
         texts.append(data["labels"]["draft"])
     return [text for text in texts if text]
@@ -114,6 +133,14 @@ def unreadable(data: dict, pdf: bytes) -> list[str]:
     """Texts that cannot be read back from the PDF, i.e. that a parser would miss."""
     found = _squash(pdf_text(pdf))
     return [text for text in _shown(data) if _squash(text) not in found]
+
+
+def missing_pictures(data: dict, pdf: bytes) -> bool:
+    badges = data["certifications"] if "certifications" in data["sections"] else []
+    wanted = {bytes(p) for p in (data["photo"], *(c["badge"] for c in badges)) if p}
+    if not wanted:
+        return False
+    return sum(len(page.images) for page in PdfReader(io.BytesIO(pdf)).pages) < len(wanted)
 
 
 def foreign_text(data: dict, pdf: bytes) -> list[str]:

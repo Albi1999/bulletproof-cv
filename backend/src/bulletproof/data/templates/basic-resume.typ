@@ -13,6 +13,11 @@
   lang: cv.language,
 )
 
+#if cv.photo != none {
+  place(top + right, photo(size: 2cm))
+  v(0.7cm)
+}
+
 #for name in cv.sections [
   == #labels.at(name)
   #if name == "summary" [#cv.summary]
@@ -30,7 +35,7 @@
   }
   #if name == "skills" [#skill-lines]
   #if name == "certifications" {
-    for c in cv.certifications [#issued(c) #h(1fr) #c.date \ ]
+    for c in cv.certifications [#badge(c)#issued(c) #h(1fr) #c.date \ ]
   }
   #if name == "languages" [#language-line]
 ]

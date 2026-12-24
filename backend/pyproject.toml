@@ -11,6 +11,7 @@ dependencies = [
     "fastapi>=0.115",
     # Earlier releases have security advisories, and 1.107.0 on PyPI was malicious.
     "litellm>=1.115,<2",
+    "pillow>=13",  # earlier releases have many advisories
     "pydantic>=2.7",
     "pypdf>=5.0",
     "python-docx>=1.1",

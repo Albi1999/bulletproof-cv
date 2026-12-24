@@ -4,6 +4,7 @@ import json
 
 import pytest
 import yaml
+from PIL import Image
 from typer.testing import CliRunner
 
 from bulletproof import cli
@@ -96,3 +97,12 @@ def test_italian_and_templates(ready, tmp_path, person):
     assert "basic-resume" in run("template", "list", *w)
     (tmp_path / "mine.typ").write_text("#let x = ")
     assert "does not work" in run("template", "add", tmp_path / "mine.typ", *w, code=1)
+
+
+def test_setting_pictures(ws, tmp_path):
+    Image.new("RGB", (50, 50)).save(tmp_path / "me.png")
+    run("picture", tmp_path / "me.png", "-w", ws.root)
+    run("picture", tmp_path / "me.png", "--badge", "Cloud Engineer", "-w", ws.root)
+    profile = ws.profile()
+    assert (profile.photo, profile.certifications[0].badge) == ("me.jpg", "me-2.jpg")
+    assert "no certification" in run("picture", "x", "--badge", "Ghost", "-w", ws.root, code=1)

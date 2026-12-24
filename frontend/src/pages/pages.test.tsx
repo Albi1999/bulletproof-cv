@@ -22,6 +22,25 @@ describe("profile", () => {
     expect(body.experience.map((p) => p.id)).toEqual(["job", "acme"]);
   });
 
+  it("keeps the photo and gives each certification its badge", async () => {
+    let n = 0;
+    const calls = mockApi({
+      "GET /profile": { ...profile, certifications: [{ name: "Cloud", issuer: "X", date: "2024", badge: "" }] },
+      "POST /images": () => ({ name: ["me.jpg", "cloud.png"][n++] }),
+      "PUT /profile": (body: unknown) => body,
+    });
+    renderAt("/profile");
+    await userEvent.upload(await screen.findByLabelText("Upload: Photo"), new File(["x"], "me.jpg", { type: "image/jpeg" }));
+    await userEvent.upload(screen.getByLabelText("Upload: Cloud"), new File(["x"], "c.png", { type: "image/png" }));
+    expect(await screen.findByRole("img", { name: "Cloud" })).toHaveAttribute("src", "/api/images/cloud.png");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByText("Saved");
+    expect(calls.at(-1)!.body).toMatchObject({
+      photo: "me.jpg",
+      certifications: [{ name: "Cloud", issuer: "X", date: "2024", badge: "cloud.png" }],
+    });
+  });
+
   it("never reuses an id", () => {
     const blank = { ...profile.experience[0], id: "", organization: "Job" };
     const result = withIds({ ...profile, experience: [profile.experience[0], blank], education: [blank] });

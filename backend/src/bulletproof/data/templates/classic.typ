@@ -14,11 +14,15 @@
   #line(length: 100%, stroke: 0.5pt)
 ]
 
-#align(center)[
+#let header = align(center)[
   #text(20pt, weight: "bold", cv.name)
   #v(-0.4em)
   #contacts.join("  |  ")
 ]
+#if cv.photo == none { header } else {
+  // The empty first column keeps the name in the middle of the page.
+  grid(columns: (2.3cm, 1fr, 2.3cm), align: horizon, [], header, photo())
+}
 
 #let entry(e) = block(above: 0.8em, below: 0.6em, breakable: false)[
   #grid(
@@ -37,7 +41,7 @@
   #if name in ("experience", "education") { for e in cv.at(name) { entry(e) } }
   #if name == "skills" [#skill-lines]
   #if name == "certifications" {
-    for c in cv.certifications { grid(columns: (1fr, auto), issued(c), c.date) }
+    for c in cv.certifications { grid(columns: (1fr, auto), align: horizon, badge(c) + issued(c), c.date) }
   }
   #if name == "languages" [#language-line]
 ]

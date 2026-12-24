@@ -8,7 +8,7 @@ import json
 from pydantic import BaseModel, ConfigDict
 from pypdf import PdfReader
 
-from bulletproof import render, rules, templates
+from bulletproof import images, render, rules, templates
 from bulletproof.documents import DocumentError, chunks, pdf_text, read_document
 from bulletproof.keywords import KeywordReport, compare
 from bulletproof.languages import NAMES
@@ -297,10 +297,10 @@ def build(ws: Workspace, cv: Variant) -> tuple[bytes, BuildReport]:
         # Not even a draft may show text nobody confirmed.
         raise EngineError("; ".join(i.message for i in issues if i.level == "error"))
     approved = isinstance(cv, Application) and cv.status == "approved"
-    template = templates.source(ws, cv.template)
+    template, pictures = templates.source(ws, cv.template), images.used(ws)
 
     def compile_cv(draft: bool) -> tuple[dict, bytes, int]:
-        data = render.document(profile, facts, cv, config.paper, draft)
+        data = render.document(profile, facts, cv, config.paper, draft, pictures)
         pdf = render.to_pdf(data, template)
         return data, pdf, len(PdfReader(io.BytesIO(pdf)).pages)
 
@@ -315,6 +315,10 @@ def build(ws: Workspace, cv: Variant) -> tuple[bytes, BuildReport]:
     if extra := render.foreign_text(data, pdf):
         message = f"The template adds text that is not in your CV: {', '.join(extra[:10])}"
         issues.append(rules.Issue(level="error", code="template_text", message=message))
+
+    if render.missing_pictures(data, pdf):
+        message = "This template does not show your photo or a badge"
+        issues.append(rules.Issue(level="warning", code="picture", message=message))
 
     keywords = None
     if isinstance(cv, Application) and (job_ad := ws.job_ad(cv.name)):
@@ -339,7 +343,8 @@ def build(ws: Workspace, cv: Variant) -> tuple[bytes, BuildReport]:
 def preview(ws: Workspace, cv: Variant) -> list[bytes]:
     """The pages of the PDF that ``build`` would produce now, as images."""
     _, report = build(ws, cv)
-    data = render.document(ws.profile(), ws.facts(), cv, ws.config().paper, not report.final)
+    paper, pictures = ws.config().paper, images.used(ws)
+    data = render.document(ws.profile(), ws.facts(), cv, paper, not report.final, pictures)
     return render.to_images(data, templates.source(ws, cv.template))
 
 

@@ -13,6 +13,8 @@
   lang: cv.language,
   paper: cv.paper,
   show-footer: false,
+  image: photo(),
+  image-frame-stroke: none,
 )
 #set text(size: 10pt)
 
@@ -32,6 +34,6 @@
     }
   }
   #if name == "skills" { for s in cv.skills { cv-line(s.label, s.text) } }
-  #if name == "certifications" { for c in cv.certifications { cv-line(c.date, issued(c)) } }
+  #if name == "certifications" { for c in cv.certifications { cv-line(c.date, badge(c) + issued(c)) } }
   #if name == "languages" { cv-line([], language-line) }
 ]

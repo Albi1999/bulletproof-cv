@@ -1,5 +1,5 @@
-import { Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { Button, Card, Field, Page } from "../components/ui";
 import { api, type Position, type Profile } from "../lib/api";
@@ -44,6 +44,49 @@ function Positions({ title, items, onChange }: { title: string; items: Position[
   );
 }
 
+function Picture({ label, name, onChange }: { label: string; name: string; onChange: (name: string) => void }) {
+  const { t, server } = useI18n();
+  const input = useRef<HTMLInputElement>(null);
+  const { busy, error, run } = useAction();
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-3 text-sm">
+      {name ? (
+        <img src={`/api/images/${name}`} alt={label} className="size-14 rounded border border-line bg-white object-contain" />
+      ) : (
+        <span className="size-14 rounded border border-dashed border-line" />
+      )}
+      <span className="min-w-32">{label}</span>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        aria-label={t("Upload: {name}", { name: label })}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void run(async () => onChange((await api.addImage(file)).name));
+          e.target.value = "";
+        }}
+      />
+      <Button variant="ghost" disabled={busy} onClick={() => input.current?.click()}>
+        <Upload className="size-4" aria-hidden /> {t("Upload")}
+      </Button>
+      {name && (
+        <Button variant="ghost" aria-label={t("Remove")} onClick={() => onChange("")}>
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+      )}
+      {error && <span role="alert" className="text-bad">{server(error)}</span>}
+    </div>
+  );
+}
+
+const parseCertifications = (text: string, badges: Record<string, string>) =>
+  lines(text).map((line) => {
+    const [name = "", issuer = "", date = ""] = line.split("|").map((s) => s.trim());
+    return { name, issuer, date, badge: badges[name] ?? "" };
+  });
+
 /** Everything in the profile that may read differently in Italian. */
 const phrases = (profile: Profile, languages: string[]) => [
   ...new Set(
@@ -76,6 +119,9 @@ function Form({ initial }: { initial: Profile }) {
   const [certifications, setCertifications] = useState(
     initial.certifications.map((c) => [c.name, c.issuer, c.date].join(" | ")).join("\n"),
   );
+  const [badges, setBadges] = useState<Record<string, string>>(
+    Object.fromEntries(initial.certifications.map((c) => [c.name, c.badge])),
+  );
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
 
@@ -88,10 +134,7 @@ function Form({ initial }: { initial: Profile }) {
           ...profile,
           contacts: lines(contacts).map((label) => known.get(label) ?? parseContact(label)),
           languages: lines(languages),
-          certifications: lines(certifications).map((line) => {
-            const [name = "", issuer = "", date = ""] = line.split("|").map((s) => s.trim());
-            return { name, issuer, date };
-          }),
+          certifications: parseCertifications(certifications, badges),
         }),
       );
       setProfile(next);
@@ -124,6 +167,26 @@ function Form({ initial }: { initial: Profile }) {
           <Field label={t("Certifications, one per line: name | issuer | date")}>
             <textarea rows={3} value={certifications} onChange={(e) => setCertifications(e.target.value)} />
           </Field>
+        </div>
+      </Card>
+      <Card title={t("Photo and badges")}>
+        <p className="mb-4 text-sm text-muted">
+          {t(
+            "Optional. Each CV decides whether to show them, and new CVs start without the photo: in some countries it is discouraged. Pictures are never sent to a model.",
+          )}
+        </p>
+        <div className="space-y-3">
+          <Picture label={t("Photo")} name={profile.photo} onChange={(photo) => setProfile((p) => ({ ...p, photo }))} />
+          {parseCertifications(certifications, badges)
+            .filter((c) => c.name)
+            .map((c, i) => (
+              <Picture
+                key={`${c.name}-${i}`}
+                label={c.name}
+                name={c.badge}
+                onChange={(badge) => setBadges((b) => ({ ...b, [c.name]: badge }))}
+              />
+            ))}
         </div>
       </Card>
       <Positions title={t("Experience")} items={profile.experience} onChange={(experience) => setProfile({ ...profile, experience })} />

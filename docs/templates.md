@@ -62,6 +62,20 @@ A template is one Typst file. This is a complete one:
 `cv` holds the data, `labels` the section titles in the language of the CV, and `marked` adds the
 draft mark. Add the file with `bulletproof template add plain.typ` or upload it.
 
+`photo()` and `badge(c)` print the person's photo and the badge of a certification, or nothing. If a
+template leaves them out, the app warns whoever wants them in their CV.
+
+## Photo and badges
+
+Upload them in **Profile**, or run `bulletproof picture me.jpg` and
+`bulletproof picture badge.png --badge "Name of the certification"`. PNG, JPEG and WebP work.
+
+- New CVs start without the photo, because in some countries it is discouraged. Turn it on in each
+  base CV or application, or set `show_photo: true`. Badges are on; `show_badges: false` hides them.
+- The app saves a small copy without metadata, such as the place where a photo was taken.
+- Pictures are never sent to a model. They are also not checked: a parser cannot read a badge, so
+  write the certification in the profile as well.
+
 ## What a template cannot do
 
 A template decides the look, not the content. The app fills it with a sample CV before accepting

@@ -39,7 +39,8 @@ bulletproof serve
 4. **Base CVs.** Make one honest CV for each angle you apply with.
 5. **Applications.** Paste a job ad, read the gaps, approve, download the PDF.
 
-CVs are in English by default, or in Italian if you choose it. Translations follow the same rule as
+You can add a photo and certification badges, and choose which CVs show them. CVs are in English
+by default, or in Italian if you choose it. Translations follow the same rule as
 facts: the model proposes them, you confirm them.
 
 ![Reviewing proposed facts](docs/images/facts.png)

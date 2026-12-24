@@ -15,7 +15,7 @@ import uvicorn
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from bulletproof import __version__, engine, keys, rules, templates
+from bulletproof import __version__, engine, images, keys, rules, templates
 from bulletproof.api import create_app
 from bulletproof.demo import JOB_AD, create_demo
 from bulletproof.documents import DocumentError, read_document
@@ -99,6 +99,32 @@ def add(files: list[Path], workspace: Root = HERE) -> None:
                 raise WorkspaceError(f"{file} is not a file")
             read_document(file)
             typer.echo(f"Added {ws.add_context(file.name, file.read_bytes()).name}")
+
+
+@app.command()
+def picture(
+    file: Annotated[Path, typer.Argument(help="PNG, JPEG or WebP")],
+    badge: Annotated[str, typer.Option(help="Name of the certification it belongs to")] = "",
+    workspace: Root = HERE,
+) -> None:
+    """Set your photo, or the badge of a certification."""
+    with friendly_errors():
+        ws = Workspace.open(workspace)
+        profile = ws.profile()
+        found = [c for c in profile.certifications if c.name == badge]
+        if badge and not found:
+            raise WorkspaceError(f"There is no certification named {badge}")
+        if not file.is_file():
+            raise WorkspaceError(f"Not found: {file}")
+        name = images.add(ws, file.name, file.read_bytes())
+        if badge:
+            found[0].badge = name
+        else:
+            profile.photo = name
+        ws.save_profile(profile)
+    typer.echo(f"Saved images/{name}")
+    if not badge:
+        typer.echo("It appears only in CVs with show_photo: true")
 
 
 @app.command()

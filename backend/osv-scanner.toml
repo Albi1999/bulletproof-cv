@@ -1,0 +1,5 @@
+# Exceptions need a reason and an end date, after which the scan fails again.
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-01-31
+reason = "Pillow crash in ImageMath with crafted TIFF files. We never use ImageMath and open only PNG, JPEG and WebP. No fixed release yet."
