@@ -104,5 +104,7 @@ def test_a_public_template_that_never_works_is_not_kept(ws, registry):
         templates.adapt(ws, Scripted("#x", "#x", "#x"), "nice-cv")
     with pytest.raises(TemplateError, match="Not in the Typst registry"):
         templates.adapt(ws, Scripted(), "ghost")
+    with pytest.raises(TemplateError, match="Not in the Typst registry"):
+        templates.adapt(ws, Scripted(), "nice-cv:9.9.9")
     with pytest.raises(TemplateError, match="Write the package as"):
         templates.adapt(ws, Scripted(), "https://github.com/someone/cv")
