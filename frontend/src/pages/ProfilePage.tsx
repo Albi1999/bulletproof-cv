@@ -44,6 +44,16 @@ function Positions({ title, items, onChange }: { title: string; items: Position[
   );
 }
 
+/** Everything in the profile that may read differently in Italian. */
+const phrases = (profile: Profile, languages: string[]) => [
+  ...new Set(
+    [
+      ...[...profile.experience, ...profile.education].flatMap((p) => [p.title, p.location, p.start, p.end]),
+      ...languages,
+    ].filter((text) => /[a-z]/i.test(text)),
+  ),
+];
+
 /** New positions get a readable id; existing ids never change because facts refer to them. */
 export function withIds(profile: Profile): Profile {
   const taken = new Set([...profile.experience, ...profile.education].map((p) => p.id).filter(Boolean));
@@ -118,6 +128,26 @@ function Form({ initial }: { initial: Profile }) {
       </Card>
       <Positions title={t("Experience")} items={profile.experience} onChange={(experience) => setProfile({ ...profile, experience })} />
       <Positions title={t("Education")} items={profile.education} onChange={(education) => setProfile({ ...profile, education })} />
+      <Card title={t("For CVs in Italian")}>
+        <p className="mb-3 text-sm text-muted">
+          {t("How titles, places and languages read in an Italian CV. Empty ones stay as they are.")}
+        </p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {phrases(profile, lines(languages)).map((text) => (
+            <Field key={text} label={text}>
+              <input
+                value={profile.translations.it?.[text] ?? ""}
+                onChange={(e) =>
+                  setProfile({
+                    ...profile,
+                    translations: { it: { ...profile.translations.it, [text]: e.target.value } },
+                  })
+                }
+              />
+            </Field>
+          ))}
+        </div>
+      </Card>
     </Page>
   );
 }

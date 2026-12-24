@@ -45,7 +45,7 @@ function Appearance() {
         </Field>
       </div>
       <p className="mt-3 text-sm text-muted">
-        {t("This changes the interface. Your CV keeps the language of your facts.")}
+        {t("This changes the interface. The language of each CV is a separate choice.")}
       </p>
     </Card>
   );

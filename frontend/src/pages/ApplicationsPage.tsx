@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { Preview, SelectionEditor } from "../components/SelectionEditor";
+import { CvLanguage, Preview, SelectionEditor } from "../components/SelectionEditor";
 import { Badge, Button, Card, Field, Issues, Page } from "../components/ui";
 import { api, type Application, type ApplicationView, type Keywords } from "../lib/api";
 import { useI18n, type Key } from "../lib/i18n";
 import { useAction, useResource } from "../lib/hooks";
+import type { Language } from "../lib/preferences";
 import { slug } from "../lib/text";
 
 export function ApplicationsPage() {
@@ -14,6 +15,7 @@ export function ApplicationsPage() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [ad, setAd] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
   const { busy, error, run } = useAction();
 
   return (
@@ -28,7 +30,7 @@ export function ApplicationsPage() {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              const { application } = await api.tailor(slug(name), ad);
+              const { application } = await api.tailor(slug(name), ad, language);
               navigate(`/applications/${application.name}`);
             });
           }}
@@ -36,6 +38,7 @@ export function ApplicationsPage() {
           <Field label={t("Company and role")}>
             <input required value={name} placeholder="Acme backend" onChange={(e) => setName(e.target.value)} />
           </Field>
+          <CvLanguage value={language} onChange={setLanguage} />
           <Field label={t("Job ad")}>
             <textarea required rows={8} value={ad} onChange={(e) => setAd(e.target.value)} />
           </Field>
@@ -84,7 +87,7 @@ export function ApplicationPage() {
   const { t } = useI18n();
   const { name = "" } = useParams();
   const { data, error: loadError, setData } = useResource(
-    () => Promise.all([api.application(name), api.facts(), api.profile()]),
+    () => Promise.all([api.application(name), api.facts(), api.profile(), api.templates()]),
     name,
   );
   const [draft, setDraft] = useState<Application>();
@@ -92,11 +95,11 @@ export function ApplicationPage() {
   const { busy, error, run } = useAction();
 
   if (!data) return <Page title={name} subtitle={t("Checking...")} error={loadError}>{null}</Page>;
-  const [view, facts, profile] = data;
+  const [view, facts, profile, templates] = data;
   const { application, report } = view;
   const current = draft ?? application;
   const show = (next: ApplicationView) => {
-    setData([next, facts, profile]);
+    setData([next, facts, profile, templates]);
     setDraft(undefined);
     setVersion((v) => v + 1);
   };
@@ -142,7 +145,7 @@ export function ApplicationPage() {
           )}
           {report.keywords && <KeywordCard keywords={report.keywords} />}
           <Card title={t("Content")}>
-            <SelectionEditor value={current} onChange={setDraft} facts={facts} profile={profile} />
+            <SelectionEditor value={current} onChange={setDraft} facts={facts} profile={profile} templates={templates} />
           </Card>
         </div>
         <Preview path={`/applications/${name}`} version={version} />

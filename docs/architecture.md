@@ -31,6 +31,8 @@ they are all held to the same rules.
 | Numbers and known skills in the summary appear in the archive | The summary is the only free text |
 | At most `max_swaps` facts beyond the base CV | You stay the same person in every application |
 | No word from `private_terms.txt` | Client and project names stay private |
+| Every fact has a confirmed translation, when the CV is not in English | A translation is a claim too |
+| The PDF has no word that is not in the CV | A template cannot add a claim |
 | Page limit, and every line readable back from the PDF | Recruiters and parsers can read it |
 | Warning above `coverage_warning` percent keyword overlap | The CV should not mirror the ad |
 
@@ -52,7 +54,7 @@ failing, removes the final PDF.
 - API keys come from the environment or from a file outside the workspace that only your user can
   read. They are tied to one provider and host, and never sent back to the browser.
 - The browser cannot set the command to run; that needs an edit of `config.yaml`.
-- Text reaches the PDF template as data, never as markup.
+- Text reaches the PDF template as data, never as markup. Templates cannot read your files.
 
 ## Decisions
 

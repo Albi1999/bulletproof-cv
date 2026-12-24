@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Archive, BriefcaseBusiness, FileText, FolderOpen, Settings2, UserRound, type LucideIcon } from "lucide-react";
+import { Archive, BriefcaseBusiness, FileText, FolderOpen, LayoutTemplate, Settings2, UserRound, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
 import { useI18n, type Key } from "../lib/i18n";
@@ -10,6 +10,7 @@ const NAV: { to: string; label: Key; icon: LucideIcon }[] = [
   { to: "/facts", label: "Facts", icon: Archive },
   { to: "/bases", label: "Base CVs", icon: FileText },
   { to: "/applications", label: "Applications", icon: BriefcaseBusiness },
+  { to: "/templates", label: "Templates", icon: LayoutTemplate },
   { to: "/settings", label: "Settings", icon: Settings2 },
 ];
 

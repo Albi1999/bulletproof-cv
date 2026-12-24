@@ -1,22 +1,24 @@
 import { useState } from "react";
 
-import { Preview, SelectionEditor } from "../components/SelectionEditor";
+import { CvLanguage, Preview, SelectionEditor } from "../components/SelectionEditor";
 import { Button, Card, Field, Page } from "../components/ui";
 import { api, type Variant } from "../lib/api";
 import { useI18n } from "../lib/i18n";
 import { useAction, useResource } from "../lib/hooks";
+import type { Language } from "../lib/preferences";
 import { slug } from "../lib/text";
 
 export function BasesPage() {
   const { t } = useI18n();
   const { data, error: loadError, refresh } = useResource(() =>
-    Promise.all([api.variants(), api.facts(), api.profile()]),
+    Promise.all([api.variants(), api.facts(), api.profile(), api.templates()]),
   );
   const [name, setName] = useState("");
+  const [language, setLanguage] = useState<Language>("en");
   const [draft, setDraft] = useState<Variant>();
   const [version, setVersion] = useState(0);
   const { busy, error, run } = useAction();
-  const [variants, facts, profile] = data ?? [];
+  const [variants, facts, profile, templates] = data ?? [];
   const current = draft ?? variants?.[0];
 
   return (
@@ -30,7 +32,7 @@ export function BasesPage() {
         onSubmit={(e) => {
           e.preventDefault();
           void run(async () => {
-            const created = await api.createVariant(slug(name || "general"));
+            const created = await api.createVariant(slug(name || "general"), language);
             setName("");
             await refresh();
             setDraft(created);
@@ -40,6 +42,7 @@ export function BasesPage() {
         <Field label={t("Name of a new base CV")}>
           <input value={name} placeholder="general" onChange={(e) => setName(e.target.value)} />
         </Field>
+        <CvLanguage value={language} onChange={setLanguage} />
         <Button type="submit" disabled={busy}>{t("Create from confirmed facts")}</Button>
       </form>
       {variants && variants.length > 1 && (
@@ -53,10 +56,10 @@ export function BasesPage() {
           </select>
         </Field>
       )}
-      {current && facts && profile && (
+      {current && facts && profile && templates && (
         <div className="grid gap-6 xl:grid-cols-2">
           <Card title={current.name}>
-            <SelectionEditor value={current} onChange={setDraft} facts={facts} profile={profile} />
+            <SelectionEditor value={current} onChange={setDraft} facts={facts} profile={profile} templates={templates} />
             <Button
               className="mt-5"
               disabled={busy}

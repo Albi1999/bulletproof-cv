@@ -7,6 +7,7 @@ import { ContextPage } from "./pages/ContextPage";
 import { FactsPage } from "./pages/FactsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TemplatesPage } from "./pages/TemplatesPage";
 
 export const routes = [
   {
@@ -19,6 +20,7 @@ export const routes = [
       { path: "/bases", element: <BasesPage /> },
       { path: "/applications", element: <ApplicationsPage /> },
       { path: "/applications/:name", element: <ApplicationPage /> },
+      { path: "/templates", element: <TemplatesPage /> },
       { path: "/settings", element: <SettingsPage /> },
       { path: "*", element: <Navigate to="/profile" replace /> },
     ],

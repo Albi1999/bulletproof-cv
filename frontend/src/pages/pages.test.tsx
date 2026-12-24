@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { fact, profile, variant, view } from "../test/data";
+import { fact, profile, template, variant, view } from "../test/data";
 import { failure, mockApi } from "../test/fetch";
 import { renderAt } from "../test/render";
 import { withIds } from "./ProfilePage";
@@ -89,15 +89,83 @@ describe("facts", () => {
   });
 });
 
+describe("Italian CVs", () => {
+  it("confirms a translation, but shows differences first", async () => {
+    let it: Partial<ReturnType<typeof fact>["translations"]["it"]> | undefined;
+    const current = () => fact({ translations: it ? { it: it as never } : {} });
+    const calls = mockApi({
+      "GET /profile": profile,
+      "GET /facts": () => [current()],
+      "POST /translate/it": () => {
+        it = { text: "Realizzata un'API.", label: "", status: "proposed", questions: [] };
+        return [current()];
+      },
+      "PUT /facts/api/translations/it": (body: unknown) => {
+        it = { ...(body as object), status: "proposed", questions: ["Numbers differ from the original: 3"] };
+        return current();
+      },
+      "POST /facts/api/translations/it/confirm": () => {
+        it = { ...it, status: "confirmed" };
+        return current();
+      },
+    });
+    renderAt("/facts");
+    await userEvent.click(await screen.findByRole("button", { name: "Translate into Italian" }));
+    const box = await screen.findByDisplayValue("Realizzata un'API.");
+    await userEvent.type(box, " In 3 giorni.");
+    await userEvent.click(screen.getByRole("button", { name: "Confirm translation" }));
+    expect(await screen.findByText("Numbers differ from the original: 3")).toBeInTheDocument();
+    expect(calls.some((c) => c.key.endsWith("/confirm"))).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Confirm translation" }));
+    expect(await screen.findByText("Italian text confirmed")).toBeInTheDocument();
+  });
+
+  it("keeps the person's wording of titles", async () => {
+    const calls = mockApi({ "GET /profile": profile, "PUT /profile": (body: unknown) => body });
+    renderAt("/profile");
+    await userEvent.type(await screen.findByLabelText("Engineer"), "Ingegnere");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await screen.findByText("Saved");
+    expect(calls.at(-1)!.body).toMatchObject({ translations: { it: { Engineer: "Ingegnere" } } });
+  });
+});
+
+describe("templates", () => {
+  it("shows samples and adds public or own templates", async () => {
+    const mine = { ...template, name: "vantage-cv", title: "vantage-cv", included: false };
+    let list = [template];
+    const page = ["data:image/png;base64,AA"];
+    const calls = mockApi({
+      "GET /templates": () => list,
+      "GET /templates/classic/preview": page,
+      "GET /templates/vantage-cv/preview": page,
+      "POST /templates/public": () => {
+        list = [template, mine];
+        return mine;
+      },
+      "POST /templates": failure("The template does not work: This text is missing: Robin"),
+    });
+    renderAt("/templates");
+    expect(await screen.findByRole("img", { name: "Sample of Classic" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Public template/), "vantage-cv");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Added: vantage-cv")).toBeInTheDocument();
+    expect(calls.find((c) => c.key === "POST /templates/public")!.body).toEqual({ package: "vantage-cv" });
+    await userEvent.upload(screen.getByLabelText("Upload a .typ file", { selector: "input" }), new File(["x"], "a.typ"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("does not work");
+  });
+});
+
 describe("base CVs", () => {
   it("creates, reorders and saves a base", async () => {
     const both = { ...variant, bullets: { job: ["api", "docs"] } };
     const calls = mockApi({
       "GET /variants": [both],
+      "GET /templates": [template],
       "GET /variants/general/preview": ["data:image/png;base64,AA"],
       "GET /facts": [fact(), fact({ id: "docs", text: "Wrote docs." }), fact({ id: "no", text: "Hidden", status: "proposed" })],
       "GET /profile": profile,
-      "POST /variants?name=data-roles": both,
+      "POST /variants?name=data-roles&language=en": both,
       "PUT /variants/general": (body: unknown) => body,
     });
     renderAt("/bases");
@@ -115,6 +183,7 @@ describe("applications", () => {
   const extra = {
     "GET /facts": [fact()],
     "GET /profile": profile,
+    "GET /templates": [template],
     "GET /applications/acme/preview": ["data:image/png;base64,AA"],
   };
 

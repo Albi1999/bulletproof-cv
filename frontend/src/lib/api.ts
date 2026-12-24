@@ -1,7 +1,24 @@
 // Typed client for the local backend.
 
+import type { Language } from "./preferences";
+
 export type FactStatus = "proposed" | "confirmed" | "rejected";
 export type Contribution = "led" | "built" | "contributed" | "unknown";
+
+export interface Translation {
+  text: string;
+  label: string;
+  status: "proposed" | "confirmed";
+  questions: string[];
+}
+
+export interface Template {
+  name: string;
+  title: string;
+  source: string;
+  license: string;
+  included: boolean;
+}
 
 export interface Fact {
   id: string;
@@ -17,6 +34,7 @@ export interface Fact {
   evidence: string;
   questions: string[];
   confirmed_on: string | null;
+  translations: Partial<Record<Language, Translation>>;
 }
 
 export interface Position {
@@ -35,11 +53,14 @@ export interface Profile {
   education: Position[];
   certifications: { name: string; issuer: string; date: string }[];
   languages: string[];
+  translations: Partial<Record<Language, Record<string, string>>>;
 }
 
 export interface Variant {
   name: string;
   title: string;
+  language: Language;
+  template: string;
   summary: string;
   sections: string[];
   bullets: Record<string, string[]>;
@@ -135,14 +156,27 @@ export const api = {
   editFact: (id: string, edit: Partial<Fact>) => request<Fact>("PATCH", `/facts/${seg(id)}`, edit),
   setStatus: (id: string, status: FactStatus) =>
     request<Fact>("POST", `/facts/${seg(id)}/status`, { status }),
+  translate: (language: Language) => request<Fact[]>("POST", `/translate/${language}`),
+  editTranslation: (id: string, language: Language, text: string, label: string) =>
+    request<Fact>("PUT", `/facts/${seg(id)}/translations/${language}`, { text, label }),
+  confirmTranslation: (id: string, language: Language) =>
+    request<Fact>("POST", `/facts/${seg(id)}/translations/${language}/confirm`),
+  templates: () => request<Template[]>("GET", "/templates"),
+  uploadTemplate: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<Template>("POST", "/templates", form);
+  },
+  addPublicTemplate: (name: string) => request<Template>("POST", "/templates/public", { package: name }),
   variants: () => request<Variant[]>("GET", "/variants"),
-  createVariant: (name: string) => request<Variant>("POST", `/variants?name=${seg(name)}`),
+  createVariant: (name: string, language: Language) =>
+    request<Variant>("POST", `/variants?name=${seg(name)}&language=${language}`),
   saveVariant: (variant: Variant) => request<Variant>("PUT", `/variants/${seg(variant.name)}`, variant),
   preview: (path: string) => request<string[]>("GET", `${path}/preview`),
   applications: () => request<Application[]>("GET", "/applications"),
   application: (name: string) => request<ApplicationView>("GET", `/applications/${seg(name)}`),
-  tailor: (name: string, job_ad: string) =>
-    request<ApplicationView>("POST", "/applications", { name, job_ad }),
+  tailor: (name: string, job_ad: string, language: Language) =>
+    request<ApplicationView>("POST", "/applications", { name, job_ad, language }),
   saveApplication: (application: Application) =>
     request<ApplicationView>("PUT", `/applications/${seg(application.name)}`, application),
   approve: (name: string) => request<ApplicationView>("POST", `/applications/${seg(name)}/approve`),

@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from "lucide-react";
+import { Check, Languages, Pencil, X } from "lucide-react";
 import { useState } from "react";
 
 import { Badge, Button, Card, Field, Page } from "../components/ui";
@@ -88,6 +88,9 @@ function FactCard({ fact, positions, onDone }: { fact: Fact; positions: Position
               {fact.questions.map((q) => <li key={q}>{server(q)}</li>)}
             </ul>
           )}
+          {fact.status === "confirmed" && (
+            <ItalianText key={fact.translations.it?.text} fact={fact} onDone={onDone} />
+          )}
           <div className="mt-4 flex gap-2">
             {fact.status !== "confirmed" && (
               <Button disabled={busy} onClick={() => change(() => api.setStatus(fact.id, "confirmed"))}>
@@ -110,11 +113,53 @@ function FactCard({ fact, positions, onDone }: { fact: Fact; positions: Position
   );
 }
 
+/** The Italian wording of a confirmed fact, which needs its own confirmation. */
+function ItalianText({ fact, onDone }: { fact: Fact; onDone: () => Promise<void> }) {
+  const { t, server } = useI18n();
+  const saved = fact.translations.it;
+  const [text, setText] = useState(saved?.text ?? "");
+  const { busy, error, run } = useAction();
+  const unchanged = text === saved?.text;
+  if (saved?.status === "confirmed" && unchanged) {
+    return (
+      <details className="mt-3 text-sm">
+        <summary className="cursor-pointer text-ok">{t("Italian text confirmed")}</summary>
+        <textarea aria-label={t("Italian text")} rows={2} className="mt-2 w-full" value={text} onChange={(e) => setText(e.target.value)} />
+      </details>
+    );
+  }
+  return (
+    <div className="mt-3 space-y-2">
+      <Field label={t("Italian text")}>
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} />
+      </Field>
+      {unchanged && saved?.questions.map((q) => <p key={q} className="text-sm text-warn">{server(q)}</p>)}
+      <Button
+        variant="ghost"
+        disabled={busy || !text.trim()}
+        onClick={() =>
+          run(async () => {
+            // New text is checked first: if something differs, the person sees it before confirming.
+            const next = unchanged ? fact : await api.editTranslation(fact.id, "it", text, saved?.label || fact.label);
+            if (unchanged || !next.translations.it?.questions.length) await api.confirmTranslation(fact.id, "it");
+            await onDone();
+          })
+        }
+      >
+        <Check className="size-4" aria-hidden /> {t("Confirm translation")}
+      </Button>
+      {error && <p role="alert" className="text-sm text-bad">{server(error)}</p>}
+    </div>
+  );
+}
+
 export function FactsPage() {
   const { t } = useI18n();
   const facts = useResource(api.facts);
   const profile = useResource(api.profile);
   const [tab, setTab] = useState<FactStatus>("proposed");
+  const { busy, error, run } = useAction();
+  const untranslated = facts.data?.some((f) => f.status === "confirmed" && !f.translations.it);
   const shown = facts.data?.filter((f) => f.status === tab) ?? [];
   const positions = profile.data ? [...profile.data.experience, ...profile.data.education] : [];
 
@@ -122,7 +167,22 @@ export function FactsPage() {
     <Page
       title={t("Facts")}
       subtitle={t("Everything a CV may say about you. Only facts you confirm can be used.")}
-      error={facts.error ?? profile.error}
+      error={error ?? facts.error ?? profile.error}
+      actions={
+        <Button
+          variant="ghost"
+          disabled={busy || !untranslated}
+          onClick={() =>
+            run(async () => {
+              await api.translate("it");
+              await facts.refresh();
+              setTab("confirmed");
+            })
+          }
+        >
+          <Languages className="size-4" aria-hidden /> {busy ? t("Working...") : t("Translate into Italian")}
+        </Button>
+      }
     >
       <div role="tablist" className="flex gap-2">
         {TABS.map((status) => (

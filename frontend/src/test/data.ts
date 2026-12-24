@@ -1,4 +1,4 @@
-import type { Application, ApplicationView, Fact, Profile, Variant } from "../lib/api";
+import type { Application, ApplicationView, Fact, Profile, Template, Variant } from "../lib/api";
 
 export const profile: Profile = {
   name: "Robin Vale",
@@ -7,6 +7,7 @@ export const profile: Profile = {
   education: [],
   certifications: [],
   languages: ["English"],
+  translations: {},
 };
 
 export const fact = (change: Partial<Fact> = {}): Fact => ({
@@ -23,16 +24,27 @@ export const fact = (change: Partial<Fact> = {}): Fact => ({
   evidence: "We built an API",
   questions: [],
   confirmed_on: null,
+  translations: {},
   ...change,
 });
 
 export const variant: Variant = {
   name: "general",
   title: "General",
+  language: "en",
+  template: "classic",
   summary: "",
   sections: ["experience"],
   bullets: { job: ["api"] },
   skills: [],
+};
+
+export const template: Template = {
+  name: "classic",
+  title: "Classic",
+  source: "https://example.com",
+  license: "MIT",
+  included: true,
 };
 
 export const view = (change: Partial<Application> = {}, report: Partial<ApplicationView["report"]> = {}): ApplicationView => ({

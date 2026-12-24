@@ -1,4 +1,4 @@
-// Italian. The only file in the repository that is not in English.
+// The Italian interface.
 
 export const it = {
   // Navigation and shared
@@ -117,13 +117,39 @@ export const it = {
   Gaps: "Lacune",
   Content: "Contenuto",
 
+  // Languages and templates
+  "Language of the CV": "Lingua del CV",
+  Template: "Template",
+  Templates: "Template",
+  "not translated": "non tradotto",
+  "Italian text": "Testo italiano",
+  "Italian text confirmed": "Testo italiano confermato",
+  "Confirm translation": "Conferma traduzione",
+  "Translate into Italian": "Traduci in italiano",
+  "For CVs in Italian": "Per i CV in italiano",
+  "How titles, places and languages read in an Italian CV. Empty ones stay as they are.":
+    "Come scrivere titoli, luoghi e lingue in un CV in italiano. Quelli vuoti restano come sono.",
+  "The look of your PDF. Choose one in each base CV or application.":
+    "L'aspetto del tuo PDF. Scegline uno in ogni CV di base o candidatura.",
+  "Sample of {name}": "Esempio di {name}",
+  included: "incluso",
+  "added by you": "aggiunto da te",
+  Source: "Fonte",
+  "Add a template": "Aggiungi un template",
+  "Public template: name or link from Typst Universe": "Template pubblico: nome o link da Typst Universe",
+  "Browse public templates": "Sfoglia i template pubblici",
+  "Your model connects the template to your data. It is added only if a sample CV comes out complete and with no extra text.":
+    "Il tuo modello collega il template ai tuoi dati. Viene aggiunto solo se un CV di esempio esce completo e senza testo in più.",
+  "Upload a .typ file": "Carica un file .typ",
+  "Added: {name}": "Aggiunto: {name}",
+
   // Settings
   "Appearance, language and the model that reads your documents.":
     "Aspetto, lingua e modello che legge i tuoi documenti.",
   Appearance: "Aspetto",
   Language: "Lingua",
-  "This changes the interface. Your CV keeps the language of your facts.":
-    "Cambia l'interfaccia. Il CV resta nella lingua dei tuoi fatti.",
+  "This changes the interface. The language of each CV is a separate choice.":
+    "Cambia l'interfaccia. La lingua di ogni CV si sceglie a parte.",
   Theme: "Tema",
   "Same as the system": "Come il sistema",
   Light: "Chiaro",
@@ -176,6 +202,25 @@ export const serverIt: Record<string, string> = {
   "Not in the quoted source: {items}. Did you use it?": "Non è nella citazione: {items}. L'hai usato?",
   "Did you lead this, build it, or contribute to it?": "L'hai guidato, realizzato o hai contribuito?",
   "Which job or degree does this belong to?": "A quale lavoro o titolo di studio appartiene?",
+  "{id} has no confirmed translation": "{id} non ha una traduzione confermata",
+  "Confirm some translations first": "Prima conferma qualche traduzione",
+  "Write the translation first": "Prima scrivi la traduzione",
+  "Numbers differ from the original: {items}": "Numeri diversi dall'originale: {items}",
+  "Skills differ from the original: {items}": "Competenze diverse dall'originale: {items}",
+  "The template adds text that is not in your CV: {items}": "Il template aggiunge testo che non è nel tuo CV: {items}",
+  "The template does not work: {rest}": "Il template non funziona: {rest}",
+  "The model could not connect this template: {rest}": "Il modello non è riuscito a collegare questo template: {rest}",
+  "The template failed: {detail}": "Errore nel template: {detail}",
+  "This text is missing: {text}": "Manca questo testo: {text}",
+  "This text does not come from the CV: {items}": "Questo testo non viene dal CV: {items}",
+  "There is no template named {name}": "Non esiste un template con nome {name}",
+  "A template named {name} already exists": "Esiste già un template con nome {name}",
+  "Not in the Typst registry: {name}": "Non è nel registro Typst: {name}",
+  "Could not reach the Typst registry": "Impossibile raggiungere il registro Typst",
+  "Write the package as name or name:1.2.3, or paste its Typst page":
+    "Scrivi il pacchetto come nome o nome:1.2.3, oppure incolla la sua pagina Typst",
+  "The offline demo cannot do this: choose a model in Settings":
+    "La demo offline non può farlo: scegli un modello nelle Impostazioni",
   "There are no documents to read: add some to context/ first": "Non ci sono documenti da leggere: prima aggiungine qualcuno",
   "Confirm some facts first": "Prima conferma qualche fatto",
   "The job ad is empty": "L'annuncio è vuoto",

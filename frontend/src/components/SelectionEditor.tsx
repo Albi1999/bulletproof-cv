@@ -1,9 +1,28 @@
 import { ArrowUp } from "lucide-react";
 
-import { api, type Fact, type Profile, type Variant } from "../lib/api";
+import { api, type Fact, type Profile, type Template, type Variant } from "../lib/api";
 import { useResource } from "../lib/hooks";
 import { useI18n } from "../lib/i18n";
-import { Field } from "./ui";
+import type { Language } from "../lib/preferences";
+import { Badge, Field } from "./ui";
+
+export function CvLanguage({ value, onChange }: { value: Language; onChange: (value: Language) => void }) {
+  const { t } = useI18n();
+  return (
+    <Field label={t("Language of the CV")}>
+      <select value={value} onChange={(e) => onChange(e.target.value as Language)}>
+        <option value="en">English</option>
+        <option value="it">Italiano</option>
+      </select>
+    </Field>
+  );
+}
+
+/** The fact in the language of the CV, or in English when it has no confirmed translation. */
+function wording(fact: Fact, language: Language) {
+  const translation = fact.translations[language];
+  return translation?.status === "confirmed" ? translation : fact;
+}
 
 /** Choose and order confirmed facts. The text of a fact cannot be changed here. */
 export function SelectionEditor<T extends Variant>({
@@ -11,11 +30,13 @@ export function SelectionEditor<T extends Variant>({
   onChange,
   facts,
   profile,
+  templates,
 }: {
   value: T;
   onChange: (value: T) => void;
   facts: Fact[];
   profile: Profile;
+  templates: Template[];
 }) {
   const { t } = useI18n();
   const confirmed = facts.filter((f) => f.status === "confirmed");
@@ -38,6 +59,14 @@ export function SelectionEditor<T extends Variant>({
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap gap-4">
+        <CvLanguage value={value.language} onChange={(language) => onChange({ ...value, language })} />
+        <Field label={t("Template")}>
+          <select value={value.template} onChange={(e) => onChange({ ...value, template: e.target.value })}>
+            {templates.map((item) => <option key={item.name} value={item.name}>{item.title}</option>)}
+          </select>
+        </Field>
+      </div>
       <Field label={t("Summary (checked against your facts)")}>
         <textarea
           rows={3}
@@ -67,8 +96,11 @@ export function SelectionEditor<T extends Variant>({
                           }
                         />
                         <span className={index < 0 ? "text-muted" : undefined}>
-                          {fact.label && <b>{fact.label}: </b>}
-                          {fact.text}
+                          {fact.label && <b>{wording(fact, value.language).label}: </b>}
+                          {wording(fact, value.language).text}{" "}
+                          {value.language !== "en" && wording(fact, value.language) === fact && (
+                            <Badge tone="amber">{t("not translated")}</Badge>
+                          )}
                         </span>
                       </label>
                       {index > 0 && (
