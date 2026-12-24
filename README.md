@@ -3,7 +3,7 @@
 [![CI](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml/badge.svg)](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-14532d.svg)](LICENSE)
 
-**Tailored CVs where every bullet has a proof.** AI proposes, you confirm, code enforces.
+**AI-tailored CVs where every bullet has a proof.** AI proposes, you confirm, code enforces.
 
 Most AI CV tools rewrite you to match the job ad. This one does the opposite. It builds an archive
 of true facts about your work, and tailors each CV by *choosing* among them. The model cannot add a
