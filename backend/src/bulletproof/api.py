@@ -309,10 +309,11 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
     if index.is_file():
         app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
 
+        # Look the name up in a fixed list: a request never becomes a path.
+        files = {p.name: p for p in static.iterdir() if p.is_file()}
+
         @app.get("/{path:path}", include_in_schema=False)
         def frontend(path: str) -> FileResponse:
-            candidate = (static / path).resolve()
-            inside = static.resolve() in candidate.parents
-            return FileResponse(candidate if inside and candidate.is_file() else index)
+            return FileResponse(files.get(path, index))
 
     return app
