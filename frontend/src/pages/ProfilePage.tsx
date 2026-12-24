@@ -51,7 +51,7 @@ function Picture({ label, name, onChange }: { label: string; name: string; onCha
   return (
     <div role="group" aria-label={label} className="flex items-center gap-3 text-sm">
       {name ? (
-        <img src={`/api/images/${name}`} alt={label} className="size-14 rounded border border-line bg-white object-contain" />
+        <img src={`/api/images/${encodeURIComponent(name)}`} alt={label} className="size-14 rounded border border-line bg-white object-contain" />
       ) : (
         <span className="size-14 rounded border border-dashed border-line" />
       )}
