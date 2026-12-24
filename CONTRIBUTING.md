@@ -39,7 +39,8 @@ make lint test                                            # everything the pipel
 4. Every check must pass, and the maintainer, [Alberto](https://github.com/Albi1999), must approve.
    A new push needs a new approval. Nobody can push to `main` directly.
 
-Your contribution is published under the [license of the project](LICENSE).
+You keep the copyright of your contribution, and it is published under the
+[license of the project](LICENSE), AGPL-3.0. Templates in `data/templates` are MIT instead.
 
 ## Releases
 
