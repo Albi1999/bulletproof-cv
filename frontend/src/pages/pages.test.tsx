@@ -1,0 +1,178 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { fact, profile, variant, view } from "../test/data";
+import { failure, mockApi } from "../test/fetch";
+import { renderAt } from "../test/render";
+import { withIds } from "./ProfilePage";
+
+describe("profile", () => {
+  it("saves edits, links new contacts and gives new jobs an id", async () => {
+    const calls = mockApi({ "GET /profile": profile, "PUT /profile": (body: unknown) => body });
+    renderAt("/");
+    await userEvent.type(await screen.findByLabelText(/Contacts/), "\ngithub.com/robin");
+    await userEvent.click(screen.getAllByRole("button", { name: "Add" })[0]);
+    await userEvent.type(within(screen.getByRole("group", { name: "Experience 2" })).getByLabelText("Organization"), "Acme");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    const body = calls.at(-1)!.body as typeof profile;
+    expect(body.contacts[1]).toEqual({ label: "github.com/robin", url: "https://github.com/robin" });
+    expect(body.experience.map((p) => p.id)).toEqual(["job", "acme"]);
+  });
+
+  it("never reuses an id", () => {
+    const blank = { ...profile.experience[0], id: "", organization: "Job" };
+    const result = withIds({ ...profile, experience: [profile.experience[0], blank], education: [blank] });
+    expect([...result.experience, ...result.education].map((p) => p.id)).toEqual(["job", "job-2", "job-3"]);
+  });
+});
+
+describe("documents", () => {
+  it("uploads files and shows what was dropped", async () => {
+    const calls = mockApi({
+      "GET /context": [{ name: "notes.md", size: 2048 }],
+      "POST /context": { name: "cv.md" },
+      "POST /extract": { added: [fact()], dropped: ["Increased revenue by 300%."], skipped: ["x.pdf: no text"] },
+    });
+    renderAt("/context");
+    await screen.findByText("notes.md");
+    await userEvent.upload(screen.getByLabelText("Upload documents"), new File(["x"], "cv.md"));
+    await waitFor(() => expect(calls.some((c) => c.key === "POST /context" && c.body instanceof FormData)).toBe(true));
+    await userEvent.click(await screen.findByRole("button", { name: "Find facts" }));
+    expect(await screen.findByText("Increased revenue by 300%.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 new facts proposed");
+    expect(screen.getByText("x.pdf: no text")).toBeInTheDocument();
+  });
+
+  it("explains a model error", async () => {
+    mockApi({ "GET /context": [{ name: "a.md", size: 1 }], "POST /extract": failure("No model is configured", 502) });
+    renderAt("/context");
+    await screen.findByText("a.md");
+    await userEvent.click(screen.getByRole("button", { name: "Find facts" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No model is configured");
+  });
+});
+
+describe("facts", () => {
+  it("confirms, rejects and edits proposals", async () => {
+    let status = "proposed";
+    const calls = mockApi({
+      "GET /profile": profile,
+      "GET /facts": () => [fact({ status: status as never, questions: ["Did you lead this?"] })],
+      "PATCH /facts/api": () => fact(),
+      "POST /facts/api/status": (body: unknown) => {
+        status = (body as { status: string }).status;
+        return fact();
+      },
+    });
+    renderAt("/facts");
+    expect(await screen.findByText("Did you lead this?")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.type(screen.getByLabelText("Text"), " In Python.");
+    await userEvent.selectOptions(screen.getByLabelText("Your role"), "led");
+    await userEvent.click(screen.getByRole("button", { name: "Save as proposed" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.key.startsWith("PATCH"))?.body).toMatchObject({
+        text: "Built an API. In Python.",
+        contribution: "led",
+        position: "job",
+      }),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "It is true" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "confirmed (1)" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(await screen.findByRole("tab", { name: "rejected (1)" })).toBeInTheDocument();
+  });
+});
+
+describe("base CVs", () => {
+  it("creates, reorders and saves a base", async () => {
+    const both = { ...variant, bullets: { job: ["api", "docs"] } };
+    const calls = mockApi({
+      "GET /variants": [both],
+      "GET /variants/general/preview": ["data:image/png;base64,AA"],
+      "GET /facts": [fact(), fact({ id: "docs", text: "Wrote docs." }), fact({ id: "no", text: "Hidden", status: "proposed" })],
+      "GET /profile": profile,
+      "POST /variants?name=data-roles": both,
+      "PUT /variants/general": (body: unknown) => body,
+    });
+    renderAt("/bases");
+    await userEvent.type(await screen.findByLabelText("Name of a new base CV"), "Data roles");
+    await userEvent.click(screen.getByRole("button", { name: "Create from confirmed facts" }));
+    expect(screen.queryByText("Hidden")).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Move up: Wrote docs." }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Built an API." }));
+    await userEvent.click(screen.getByRole("button", { name: "Save base CV" }));
+    await waitFor(() => expect(calls.find((c) => c.key.startsWith("PUT"))?.body).toMatchObject({ bullets: { job: ["docs"] } }));
+  });
+});
+
+describe("applications", () => {
+  const extra = {
+    "GET /facts": [fact()],
+    "GET /profile": profile,
+    "GET /applications/acme/preview": ["data:image/png;base64,AA"],
+  };
+
+  it("tailors a CV, shows the gaps and approves it", async () => {
+    mockApi({
+      ...extra,
+      "GET /applications": [view().application],
+      "POST /applications": view(),
+      "GET /applications/acme": view(),
+      "POST /applications/acme/approve": view({ status: "approved" }, { final: true }),
+    });
+    renderAt("/applications");
+    await userEvent.type(await screen.findByLabelText("Company and role"), "Acme");
+    await userEvent.type(screen.getByLabelText("Job ad"), "Python and Kafka");
+    await userEvent.click(screen.getByRole("button", { name: "Tailor my CV" }));
+    expect(await screen.findByRole("list", { name: "Gaps" })).toHaveTextContent("Kafka");
+    expect(screen.getByText("Every check passed.")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Page 1" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "I checked it: approve" }));
+    expect(await screen.findByRole("link", { name: "Download final PDF" })).toBeInTheDocument();
+  });
+
+  it("blocks approval while a rule is broken and saves edits first", async () => {
+    const issues = [{ level: "error" as const, code: "too_long", message: "2 pages (limit 1)" }];
+    const calls = mockApi({
+      ...extra,
+      "GET /applications/acme": view({}, { issues }),
+      "PUT /applications/acme": () => view(),
+    });
+    renderAt("/applications/acme");
+    expect(await screen.findByText("2 pages (limit 1)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I checked it: approve" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Summary/), "Hello");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("button", { name: "I checked it: approve" })).toBeEnabled();
+    expect(calls.find((c) => c.key.startsWith("PUT"))!.body).toMatchObject({ summary: "Hello" });
+  });
+
+  it("shows a load error", async () => {
+    mockApi({ ...extra, "GET /applications/ghost": failure("Not found") });
+    renderAt("/applications/ghost");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not found");
+  });
+});
+
+describe("settings", () => {
+  it("fills a preset and saves without asking for a key", async () => {
+    const calls = mockApi({
+      "GET /settings": { provider: "none", base_url: "", model: "" },
+      "GET /status": { version: "0.1.0", workspace: "/tmp/ws", provider: "none", facts: {} },
+      "PUT /settings": (body: unknown) => body,
+    });
+    renderAt("/settings");
+    await userEvent.selectOptions(await screen.findByLabelText("Provider"), "api");
+    await userEvent.click(screen.getByRole("button", { name: "Ollama (local)" }));
+    await userEvent.type(screen.getByLabelText("Model name"), "some-model");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(calls.at(-1)!.body).toEqual({ provider: "api", base_url: "http://localhost:11434/v1", model: "some-model" });
+    expect(screen.getByText("BULLETPROOF_API_KEY")).toBeInTheDocument();
+  });
+});
