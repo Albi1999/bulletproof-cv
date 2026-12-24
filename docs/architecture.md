@@ -49,7 +49,8 @@ failing, removes the final PDF.
 ## Security
 
 - The server listens on `127.0.0.1` and rejects requests from other sites and unknown host names.
-- API keys are read from the environment. They are never written to disk or sent to the browser.
+- API keys come from the environment or from a file outside the workspace that only your user can
+  read. They are tied to one provider and host, and never sent back to the browser.
 - The browser cannot set the command to run; that needs an edit of `config.yaml`.
 - Text reaches the PDF template as data, never as markup.
 
@@ -57,4 +58,9 @@ failing, removes the final PDF.
 
 - **YAML files instead of a database.** You can read, edit, diff and back up your archive.
 - **Typst instead of LaTeX.** It installs with pip and needs no system packages.
-- **One small HTTP client.** Most providers accept the same chat format, so no SDK is needed.
+- **LiteLLM instead of our own client.** It speaks the format of every provider. It is a large
+  dependency with a history of advisories, including malicious releases on PyPI, so there is a
+  minimum version, a lockfile and a scan on every change. It loads only when a model is used, and
+  works from its bundled model list instead of downloading one.
+- **Translations keyed by the English text.** A missing Italian text does not compile. The backend
+  speaks English only; the interface translates its messages, and a test finds the outdated ones.

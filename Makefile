@@ -10,7 +10,7 @@ help: ## Show this help
 
 install: ## Install the backend, the frontend and the `bulletproof` command
 	@if command -v uv >/dev/null; then \
-		uv venv -q --allow-existing backend/.venv && uv pip install -q -p backend/.venv -e "backend[dev]"; \
+		cd backend && uv sync -q --locked --extra dev; \
 	else \
 		$(PYTHON) -m venv backend/.venv && $(BIN)/pip install -q -e "backend[dev]"; \
 	fi

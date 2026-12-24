@@ -1,6 +1,7 @@
 # Bulletproof CV
 
 [![CI](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml/badge.svg)](https://github.com/Albi1999/bulletproof-cv/actions/workflows/ci.yml)
+[![Security](https://github.com/Albi1999/bulletproof-cv/actions/workflows/security.yml/badge.svg)](https://github.com/Albi1999/bulletproof-cv/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-14532d.svg)](LICENSE)
 
 **AI-tailored CVs where every bullet has a proof.** AI proposes, you confirm, code enforces.
@@ -45,14 +46,19 @@ bulletproof serve
 | You have | Do this |
 |---|---|
 | A subscription to a coding assistant | Open it inside your workspace. It follows `AGENTS.md` and uses the command line |
-| An API key (OpenAI, Gemini, Anthropic and others) | Set `BULLETPROOF_API_KEY` and choose it in Settings |
-| A local model with Ollama | Choose it in Settings. Nothing leaves your machine |
+| An API key | Choose any of 100+ providers in Settings, through [LiteLLM](https://docs.litellm.ai/docs/providers) |
+| A local model, for example with Ollama | Choose it in Settings. Nothing leaves your machine |
 
 Details are in [docs/models.md](docs/models.md).
+
+The interface is in English and Italian, with a light and a dark theme.
+
+![The same application in Italian with the dark theme](docs/images/dark-italian.png)
 
 ## Command line
 
 ```bash
+bulletproof model mistral/mistral-large-latest   # choose a model, save its key
 bulletproof add old-cv.pdf notes.md     # copy documents into the workspace
 bulletproof extract                     # the model proposes facts
 bulletproof review                      # you confirm or reject them
@@ -78,8 +84,10 @@ process is sent to that provider. There is no telemetry.
 |---|---|
 | Backend and command line | Python, FastAPI, Pydantic, Typer |
 | PDF | Typst, with text that parsers can read |
+| Models | LiteLLM |
 | Web interface | React, TypeScript, Tailwind CSS |
 | Tests | Unit, integration and end-to-end with Playwright, all offline |
+| Security | Dependency, code, secret and workflow scans on every change: see [SECURITY.md](SECURITY.md) |
 
 ```bash
 make test      # every suite
