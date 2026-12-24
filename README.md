@@ -109,21 +109,8 @@ make help      # every command
 
 ## Contributing
 
-Issues and pull requests are welcome, especially new entries for
-[`terms.txt`](backend/src/bulletproof/data/terms.txt), PDF templates and document formats. Read
-[AGENTS.md](AGENTS.md) first.
-
-### Releases
-
-Every push to `main` that passes the tests is released if it contains something for users. The commit
-messages ([Conventional Commits](https://www.conventionalcommits.org)) decide the version:
-
-| Commit | Release |
-| --- | --- |
-| `fix:` or `perf:` | patch, such as 0.1.0 to 0.1.1 |
-| `feat:` | minor, such as 0.1.1 to 0.2.0 |
-| `feat!:` or a `BREAKING CHANGE:` footer | minor until 1.0, then major |
-| `docs:`, `ci:`, `build:`, `test:`, `refactor:`, `chore:` | none |
+Issues and pull requests are welcome, also small ones. [CONTRIBUTING.md](CONTRIBUTING.md) has some
+ideas to start from and explains how to set up the project.
 
 ## License
 
