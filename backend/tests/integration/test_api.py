@@ -98,6 +98,29 @@ def test_a_key_can_be_saved_and_removed_but_never_read(client, ws, tmp_path):
     assert removed.json()["saved_keys"] == []
 
 
+def test_translations_and_templates(client):
+    client.post("/api/extract")
+    fact = client.get("/api/facts").json()[0]
+    client.post(f"/api/facts/{fact['id']}/status", json={"status": "confirmed"})
+    assert len(client.post("/api/translate/it").json()) == 1
+    url = f"/api/facts/{fact['id']}/translations/it"
+    edited = client.put(url, json={"text": "Tradotto."}).json()
+    assert edited["translations"]["it"]["status"] == "proposed"
+    assert client.post(f"{url}/confirm").json()["translations"]["it"]["status"] == "confirmed"
+    base = client.post("/api/variants?name=italiano&language=it").json()
+    assert base["language"] == "it"
+
+    names = [t["name"] for t in client.get("/api/templates").json()]
+    assert "classic" in names
+    [page] = client.get("/api/templates/classic/preview?language=it").json()
+    assert page.startswith("data:image/png")
+    assert client.put("/api/variants/italiano", json=base | {"template": "x"}).status_code == 400
+    bad = {"file": ("mine.typ", b"#let x = ", "text/plain")}
+    assert "does not work" in client.post("/api/templates", files=bad).json()["detail"]
+    wrong = {"file": ("mine.tex", b"x", "text/plain")}
+    assert client.post("/api/templates", files=wrong).status_code == 415
+
+
 def test_the_model_can_be_tested(client):
     assert client.post("/api/settings/test").json() == {"answer": "ready"}
     assert "openai" in client.get("/api/models").json()

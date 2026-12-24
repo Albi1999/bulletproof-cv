@@ -15,18 +15,20 @@ import uvicorn
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from bulletproof import __version__, engine, keys, rules
+from bulletproof import __version__, engine, keys, rules, templates
 from bulletproof.api import create_app
 from bulletproof.demo import JOB_AD, create_demo
 from bulletproof.documents import DocumentError, read_document
 from bulletproof.llm import ApiProvider, LLMError, build_provider, key_owner
-from bulletproof.models import Application, Fact, LLMConfig
+from bulletproof.models import Application, Fact, Language, LLMConfig
+from bulletproof.render import RenderError
 from bulletproof.workspace import Workspace, WorkspaceError
 
 app = typer.Typer(no_args_is_help=True, help="CVs where every bullet has a proof.")
 Root = Annotated[
     Path, typer.Option("--workspace", "-w", envvar="BULLETPROOF_WORKSPACE", help="Workspace folder")
 ]
+In = Annotated[Language, typer.Option("--language", "-l", help="Language of the CV")]
 AsJson = Annotated[bool, typer.Option("--json", help="Print JSON")]
 HERE = Path(".")
 
@@ -35,7 +37,14 @@ HERE = Path(".")
 def friendly_errors() -> Iterator[None]:
     try:
         yield
-    except (WorkspaceError, engine.EngineError, LLMError, DocumentError) as exc:
+    except (
+        WorkspaceError,
+        engine.EngineError,
+        LLMError,
+        DocumentError,
+        templates.TemplateError,
+        RenderError,
+    ) as exc:
         typer.secho(f"Error: {exc}", fg="red", err=True)
         raise typer.Exit(1) from None
 
@@ -166,17 +175,54 @@ def review(workspace: Root = HERE) -> None:
                 break
             if answer.startswith(("y", "n")):
                 ws.set_status(fact.id, "confirmed" if answer.startswith("y") else "rejected")
+        for fact in [f for f in ws.facts() if f.status == "confirmed"]:
+            for language, new in fact.translations.items():
+                if new.status == "confirmed":
+                    continue
+                typer.secho(
+                    f"\n[{language}] {' - '.join(filter(None, (new.label, new.text)))}", bold=True
+                )
+                typer.echo(f"  original: {fact.text}")
+                for question in new.questions:
+                    typer.secho(f"  ? {question}", fg="yellow")
+                if typer.confirm("Does it say the same?", default=False):
+                    engine.confirm_translation(ws, fact.id, language)
+
+
+@app.command()
+def translate(
+    language: Annotated[Language, typer.Argument(help="Language to translate into")] = "it",
+    file: Annotated[Path | None, typer.Option(help="YAML map of fact id to text")] = None,
+    workspace: Root = HERE,
+) -> None:
+    """Propose translations of the confirmed facts, from the model or from a file."""
+    with friendly_errors():
+        ws = Workspace.open(workspace)
+        if file is None:
+            done = engine.translate(ws, build_provider(ws.config().llm), language)
+        else:
+            try:
+                items = dict(yaml.safe_load(file.read_text("utf-8")))
+            except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
+                raise WorkspaceError(f"{file} is not a valid map of translations: {exc}") from exc
+            labels = {f.id: f.label for f in ws.facts()}
+            done = [
+                engine.edit_translation(ws, key, language, str(text), labels.get(key, ""))
+                for key, text in items.items()
+            ]
+    for fact in done:
+        typer.echo(f"proposed  {fact.id}: {fact.translations[language].text}")
 
 
 @app.command("base")
-def make_base(name: str = "general", workspace: Root = HERE) -> None:
+def make_base(name: str = "general", language: In = "en", workspace: Root = HERE) -> None:
     """Create a base CV from every confirmed fact."""
     with friendly_errors():
         ws = Workspace.open(workspace)
         if any(v.name == name for v in ws.variants()):
             raise WorkspaceError(f"A base CV named {name} already exists")
         ws.application_dir(name)  # validates the name
-        engine.base_from_archive(ws, name)
+        engine.base_from_archive(ws, name, language)
     typer.echo(f"Created variants/{name}.yaml")
 
 
@@ -184,13 +230,14 @@ def make_base(name: str = "general", workspace: Root = HERE) -> None:
 def tailor(
     name: Annotated[str, typer.Argument(help="Short name, e.g. acme-backend")],
     job_ad: Annotated[Path, typer.Argument(help="Text file with the job ad")],
+    language: In = "en",
     workspace: Root = HERE,
 ) -> None:
     """Ask the configured model to select facts for a job ad."""
     with friendly_errors():
         ws = Workspace.open(workspace)
         text = read_document(job_ad)
-        application = engine.tailor(ws, build_provider(ws.config().llm), name, text)
+        application = engine.tailor(ws, build_provider(ws.config().llm), name, text, language)
     typer.echo(f"Draft saved in applications/{name}/application.yaml")
     typer.echo(f"Why: {application.rationale}")
     if application.gaps:
@@ -257,6 +304,34 @@ def model(
         ):
             keys.put(key_owner(config.llm), key)
     typer.echo(f"Using {name}")
+
+
+template_app = typer.Typer(no_args_is_help=True, help="List and add PDF templates.")
+app.add_typer(template_app, name="template")
+
+
+@template_app.command("list")
+def list_templates(workspace: Root = HERE) -> None:
+    """Show the templates you can use."""
+    with friendly_errors():
+        for item in templates.available(Workspace.open(workspace)):
+            typer.echo(f"{item.name:<20}{item.license:<14}{item.source}")
+
+
+@template_app.command("add")
+def add_template(
+    source: Annotated[str, typer.Argument(help="A .typ file, or a package from Typst Universe")],
+    workspace: Root = HERE,
+) -> None:
+    """Add a template: your own file, or a public one that the model connects."""
+    with friendly_errors():
+        ws = Workspace.open(workspace)
+        path = Path(source)
+        if path.suffix == ".typ" and path.is_file():
+            added = templates.add(ws, path.name, path.read_text("utf-8"))
+        else:
+            added = templates.adapt(ws, build_provider(ws.config().llm), source)
+    typer.echo(f"Added {added.name}")
 
 
 @app.command()

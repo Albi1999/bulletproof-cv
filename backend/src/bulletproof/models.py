@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
+Language = Literal["en", "it"]  # see languages.py
 SECTIONS = ("experience", "skills", "education", "certifications", "languages")
 
 
@@ -44,9 +45,20 @@ class Profile(Model):
     education: list[Position] = []
     certifications: list[Certification] = []
     languages: list[str] = []
+    # The person's own wording of titles, places and so on: language -> original -> translation.
+    translations: dict[str, dict[str, str]] = {}
 
     def position_ids(self) -> set[str]:
         return {p.id for p in [*self.experience, *self.education]}
+
+
+class Translation(Model):
+    """A claim in another language. It needs its own confirmation."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    label: str = ""
+    status: Literal["proposed", "confirmed"] = "proposed"
+    questions: list[str] = []
 
 
 class Fact(Model):
@@ -65,6 +77,18 @@ class Fact(Model):
     evidence: str = ""  # verbatim quote from the source
     questions: list[str] = []  # what the person should check before confirming
     confirmed_on: date | None = None
+    translations: dict[str, Translation] = {}
+
+    def speaks(self, language: str) -> bool:
+        """English is the language of the archive; others need a confirmed translation."""
+        translation = self.translations.get(language)
+        return language == "en" or bool(translation and translation.status == "confirmed")
+
+    def wording(self, language: str) -> tuple[str, str]:
+        """Label and text, in English when there is no confirmed translation."""
+        if language != "en" and self.speaks(language):
+            return self.translations[language].label, self.translations[language].text
+        return self.label, self.text
 
 
 class Variant(Model):
@@ -72,6 +96,8 @@ class Variant(Model):
 
     name: Slug
     title: str = ""
+    language: Language = "en"
+    template: str = "classic"
     summary: str = ""
     sections: list[str] = list(SECTIONS)
     bullets: dict[str, list[str]] = {}  # position id -> ordered fact ids

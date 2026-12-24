@@ -13,7 +13,7 @@ from typing import TypeVar
 import yaml
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from bulletproof.models import Application, Config, Fact, Profile, Slug, Variant
+from bulletproof.models import Application, Config, Fact, Profile, Slug, Translation, Variant
 
 M = TypeVar("M", bound=BaseModel)
 SLUG = TypeAdapter(Slug)
@@ -72,7 +72,7 @@ class Workspace:
         workspace = cls(root)
         if (workspace.root / "config.yaml").exists():
             raise WorkspaceError(f"{workspace.root} is already a workspace")
-        for folder in ("context", "variants", "applications"):
+        for folder in ("context", "variants", "applications", "templates"):
             (workspace.root / folder).mkdir(parents=True, exist_ok=True)
         guide = resources.files("bulletproof").joinpath("data/AGENTS.md").read_text("utf-8")
         for name, text in {
@@ -164,9 +164,23 @@ class Workspace:
             if fact.id == fact_id:
                 day = date.today() if changes.get("status") == "confirmed" else None
                 updated = {**fact.model_dump(), **changes, "confirmed_on": day}
+                if (updated["text"], updated["label"]) != (fact.text, fact.label):
+                    updated["translations"] = {}  # they translate the old text
                 facts[i] = Fact.model_validate(updated)
                 self.save_facts(facts)
                 return facts[i]
+        raise WorkspaceError(f"No fact with id {fact_id!r}")
+
+    def set_translation(self, fact_id: str, language: str, new: Translation | None) -> Fact:
+        """Save or remove a translation. The claim itself does not change."""
+        facts = self.facts()
+        for fact in facts:
+            if fact.id == fact_id:
+                fact.translations.pop(language, None)
+                if new:
+                    fact.translations[language] = new
+                self.save_facts(facts)
+                return fact
         raise WorkspaceError(f"No fact with id {fact_id!r}")
 
     # -- context documents ---------------------------------------------------

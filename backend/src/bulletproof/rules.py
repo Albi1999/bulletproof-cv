@@ -8,7 +8,15 @@ from typing import Literal
 from pydantic import BaseModel
 
 from bulletproof.keywords import find_terms
-from bulletproof.models import SECTIONS, Application, Config, Fact, Profile, Variant
+from bulletproof.models import (
+    SECTIONS,
+    Application,
+    Config,
+    Fact,
+    Profile,
+    Translation,
+    Variant,
+)
 
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
@@ -48,6 +56,21 @@ def review_proposal(fact: Fact, source: str) -> Fact | None:
     return fact.model_copy(update={"questions": questions})
 
 
+def review_translation(fact: Fact, text: str, label: str = "") -> Translation:
+    """A translation must keep the numbers and the names of the original."""
+
+    def figures(value: str) -> set[str]:
+        return {n.replace(",", ".") for n in numbers(value)}
+
+    original, new = f"{fact.label} {fact.text}", f"{label} {text}"
+    questions = []
+    if changed := sorted(figures(original) ^ figures(new)):
+        questions.append(f"Numbers differ from the original: {', '.join(changed)}")
+    if changed := sorted(set(find_terms(original)) ^ set(find_terms(new))):
+        questions.append(f"Skills differ from the original: {', '.join(changed)}")
+    return Translation(text=text, label=label, questions=questions)
+
+
 def archive_text(facts: list[Fact], profile: Profile) -> str:
     """Everything a CV may say: confirmed claims plus the fixed facts."""
     positions = [
@@ -55,7 +78,9 @@ def archive_text(facts: list[Fact], profile: Profile) -> str:
         for p in [*profile.experience, *profile.education]
     ]
     certifications = [f"{c.name} {c.issuer} {c.date}" for c in profile.certifications]
-    claims = [f"{f.label} {f.text} {f.state}" for f in facts if f.status == "confirmed"]
+    confirmed = [f for f in facts if f.status == "confirmed"]
+    claims = [f"{f.label} {f.text} {f.state}" for f in confirmed]
+    claims += [f"{t.label} {t.text}" for f in confirmed for t in f.translations.values()]
     return "\n".join([*claims, *positions, *certifications, *profile.languages])
 
 
@@ -66,7 +91,8 @@ def rendered_text(profile: Profile, facts: list[Fact], cv: Variant) -> str:
             profile.name,
             *(link.label for link in profile.contacts),
             cv.summary,
-            *(f"{f.label} {f.text}" for f in facts if f.id in chosen),
+            *(" ".join(f.wording(cv.language)) for f in facts if f.id in chosen),
+            *profile.translations.get(cv.language, {}).values(),
             *(
                 f"{p.title} {p.organization} {p.location}"
                 for p in [*profile.experience, *profile.education]
@@ -100,6 +126,8 @@ def check(
             continue
         if fact.status != "confirmed":
             error("unconfirmed_fact", f"{fact_id} is {fact.status}: only confirmed facts go in")
+        elif not fact.speaks(cv.language):
+            error("not_translated", f"{fact_id} has no confirmed translation")
         if fact.kind != ("skill" if position is None else "bullet"):
             error("wrong_kind", f"{fact_id} is a {fact.kind} and cannot be used there")
         elif position is not None and fact.position != position:

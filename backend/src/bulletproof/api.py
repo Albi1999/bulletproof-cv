@@ -14,10 +14,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from bulletproof import __version__, engine, keys
+from bulletproof import __version__, engine, keys, templates
 from bulletproof.documents import MAX_BYTES, SUPPORTED
 from bulletproof.llm import LLMError, Provider, Task, build_provider, catalog, key_owner
-from bulletproof.models import Application, Fact, Profile, Variant
+from bulletproof.models import Application, Fact, Language, Profile, Variant
+from bulletproof.render import RenderError, to_images
 from bulletproof.workspace import Workspace, WorkspaceError
 
 LOCAL = ("127.0.0.1", "localhost", "[::1]")
@@ -39,6 +40,16 @@ class StatusChange(BaseModel):
 class JobAd(BaseModel):
     name: str
     job_ad: str
+    language: Language = "en"
+
+
+class TranslationEdit(BaseModel):
+    text: str
+    label: str = ""
+
+
+class PublicTemplate(BaseModel):
+    package: str
 
 
 class Settings(BaseModel):
@@ -82,6 +93,8 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
 
     @app.exception_handler(WorkspaceError)
     @app.exception_handler(engine.EngineError)
+    @app.exception_handler(templates.TemplateError)
+    @app.exception_handler(RenderError)
     def bad_request(_: Request, exc: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(exc)}, 400)
 
@@ -174,17 +187,32 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
         with lock:
             return ws.set_status(fact_id, change.status)
 
+    @api.post("/translate/{language}")
+    def translate(language: Language) -> list[Fact]:
+        with lock:
+            return engine.translate(ws, model(), language)
+
+    @api.put("/facts/{fact_id}/translations/{language}")
+    def edit_translation(fact_id: str, language: Language, edit: TranslationEdit) -> Fact:
+        with lock:
+            return engine.edit_translation(ws, fact_id, language, edit.text, edit.label)
+
+    @api.post("/facts/{fact_id}/translations/{language}/confirm")
+    def confirm_translation(fact_id: str, language: Language) -> Fact:
+        with lock:
+            return engine.confirm_translation(ws, fact_id, language)
+
     @api.get("/variants")
     def list_variants() -> list[Variant]:
         return ws.variants()
 
     @api.post("/variants", status_code=201)
-    def create_variant(name: str) -> Variant:
+    def create_variant(name: str, language: Language = "en") -> Variant:
         with lock:
             if any(v.name == name for v in ws.variants()):
                 raise WorkspaceError(f"A base CV named {name} already exists")
             ws.application_dir(name)  # validates the name
-            return engine.base_from_archive(ws, name)
+            return engine.base_from_archive(ws, name, language)
 
     @api.put("/variants/{name}")
     def put_variant(name: str, variant: Variant) -> Variant:
@@ -197,9 +225,32 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
     def variant_pdf(name: str) -> Response:
         return Response(engine.build(ws, ws.variant(name))[0], media_type="application/pdf")
 
-    def images(cv: Variant) -> list[str]:
-        pages = engine.preview(ws, cv)
+    def urls(pages: list[bytes]) -> list[str]:
         return [f"data:image/png;base64,{b64encode(page).decode()}" for page in pages]
+
+    def images(cv: Variant) -> list[str]:
+        return urls(engine.preview(ws, cv))
+
+    @api.get("/templates")
+    def list_templates() -> list[templates.Template]:
+        return templates.available(ws)
+
+    @api.get("/templates/{name}/preview")
+    def template_preview(name: str, language: Language = "en") -> list[str]:
+        return urls(to_images(templates.sample(language), templates.source(ws, name)))
+
+    @api.post("/templates", status_code=201)
+    def add_template(file: UploadFile) -> templates.Template:
+        content = file.file.read(MAX_BYTES + 1)
+        if not (file.filename or "").endswith(".typ") or len(content) > MAX_BYTES:
+            raise HTTPException(415, "Unsupported type. Use .typ")
+        with lock:
+            return templates.add(ws, file.filename, content.decode("utf-8", "replace"))
+
+    @api.post("/templates/public", status_code=201)
+    def add_public_template(public: PublicTemplate) -> templates.Template:
+        with lock:
+            return templates.adapt(ws, model(), public.package)
 
     @api.get("/variants/{name}/preview")
     def variant_preview(name: str) -> list[str]:
@@ -222,7 +273,7 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
     @api.post("/applications", status_code=201)
     def create_application(ad: JobAd) -> ApplicationView:
         with lock:
-            engine.tailor(ws, model(), ad.name, ad.job_ad)
+            engine.tailor(ws, model(), ad.name, ad.job_ad, ad.language)
             return view(ad.name)
 
     @api.get("/applications/{name}")

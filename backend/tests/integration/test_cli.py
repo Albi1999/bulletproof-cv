@@ -81,3 +81,18 @@ def test_choosing_a_model(ws):
     assert ws.config().llm.model == "ollama_chat/llama"
     assert "Unknown provider" in run("model", "nonsense/x", "-w", ws.root, code=1)
     assert ws.config().llm.model == "ollama_chat/llama"
+
+
+def test_italian_and_templates(ready, tmp_path, person):
+    w = ("-w", ready.root)
+    facts = [f.id for f in ready.facts()]
+    (tmp_path / "it.yaml").write_text(yaml.safe_dump({facts[0]: "Tradotto."}))
+    assert "Tradotto." in run("translate", "--file", tmp_path / "it.yaml", *w)
+    run("translate", *w)
+    assert "Skills differ" in run("review", *w, input="y\n" * len(facts))
+    run("base", "--name", "italiano", "--language", "it", *w)
+    assert ready.variant("italiano").language == "it"
+
+    assert "basic-resume" in run("template", "list", *w)
+    (tmp_path / "mine.typ").write_text("#let x = ")
+    assert "does not work" in run("template", "add", tmp_path / "mine.typ", *w, code=1)

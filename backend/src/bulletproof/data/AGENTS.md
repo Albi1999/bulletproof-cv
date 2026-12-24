@@ -21,6 +21,7 @@ You propose. The owner confirms. The `bulletproof` command enforces the rules.
 | `facts.yaml` | The archive: one entry per claim, with its source and status |
 | `context/` | The owner's raw documents |
 | `variants/*.yaml` | Base CVs: ordered fact ids per job, plus a summary |
+| `templates/*.typ` | The owner's own PDF templates |
 | `applications/NAME/` | One folder per job ad: `job.md`, `application.yaml`, the PDF |
 
 ## Add facts from documents
@@ -42,12 +43,28 @@ You propose. The owner confirms. The `bulletproof` command enforces the rules.
 3. Run `bulletproof propose FILE`. Claims whose quote is not in the source are dropped.
 4. Ask the owner to run `bulletproof review`.
 
+## Translate facts for a CV in Italian
+
+1. Run `bulletproof facts --status confirmed --json`.
+2. Write a YAML map of fact id to Italian text. Say exactly what the original says, and keep every
+   number and product name.
+3. Run `bulletproof translate it --file FILE`, then ask the owner to run `bulletproof review`.
+
+CVs are in English unless `language: it` is set in the base CV or application.
+
+## Connect a public template
+
+`bulletproof template list` shows the templates a CV can name in its `template` field. To add one from
+Typst Universe, read its documentation, write a `.typ` file like the one in
+<https://github.com/Albi1999/bulletproof-cv/blob/main/docs/templates.md>, and run
+`bulletproof template add FILE`. The command explains what is missing. Never write CV text in it.
+
 ## Tailor a CV to a job ad
 
 1. Save the ad as `applications/NAME/job.md`.
 2. Run `bulletproof facts --status confirmed --json` and read `variants/`.
 3. Show the owner a table that maps the five or six real requirements to facts, and the gaps.
-4. Write `applications/NAME/application.yaml` with `name`, `base`, `summary`, `sections`,
+4. Write `applications/NAME/application.yaml` with `name`, `base`, `language`, `template`, `summary`, `sections`,
    `bullets`, `skills`, `rationale`, `gaps` and `status: draft`. Reorder and drop freely, but add
    at most `max_swaps` facts (see `config.yaml`) that the base CV does not have.
 5. Run `bulletproof build NAME` and fix every error it reports.
