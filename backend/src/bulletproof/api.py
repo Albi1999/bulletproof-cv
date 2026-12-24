@@ -1,0 +1,246 @@
+"""Local HTTP API and static frontend. It is meant to listen on this machine only."""
+
+from __future__ import annotations
+
+import threading
+from base64 import b64encode
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlparse
+
+from fastapi import APIRouter, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from bulletproof import __version__, engine
+from bulletproof.documents import MAX_BYTES, SUPPORTED
+from bulletproof.llm import LLMError, Provider, build_provider
+from bulletproof.models import Application, Fact, Profile, Variant
+from bulletproof.workspace import Workspace, WorkspaceError
+
+LOCAL = ("127.0.0.1", "localhost", "[::1]")
+STATIC = Path(__file__).parent / "static"
+
+
+class FactEdit(BaseModel):
+    text: str | None = None
+    label: str | None = None
+    position: str | None = None
+    contribution: Literal["led", "built", "contributed", "unknown"] | None = None
+    state: str | None = None
+
+
+class StatusChange(BaseModel):
+    status: Literal["proposed", "confirmed", "rejected"]
+
+
+class JobAd(BaseModel):
+    name: str
+    job_ad: str
+
+
+class Settings(BaseModel):
+    """What the browser may change. Commands and key names stay in config.yaml."""
+
+    provider: Literal["none", "api", "command", "demo"]
+    base_url: str = ""
+    model: str = ""
+
+
+class ApplicationView(BaseModel):
+    application: Application
+    job_ad: str
+    report: engine.BuildReport
+
+
+def create_app(ws: Workspace, provider: Provider | None = None, static: Path = STATIC) -> FastAPI:
+    app = FastAPI(title="Bulletproof CV", version=__version__)
+    lock = threading.Lock()  # one writer at a time on the YAML files
+
+    def model() -> Provider:
+        return provider or build_provider(ws.config().llm)
+
+    # A web page on another site must not reach this server, directly or by DNS rebinding.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL))
+
+    @app.middleware("http")
+    async def same_origin(request: Request, call_next):
+        origin = request.headers.get("origin")
+        if origin and urlparse(origin).hostname not in {"127.0.0.1", "localhost", "::1"}:
+            return JSONResponse({"detail": "Cross-origin requests are not allowed"}, 403)
+        return await call_next(request)
+
+    @app.exception_handler(WorkspaceError)
+    @app.exception_handler(engine.EngineError)
+    def bad_request(_: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, 400)
+
+    @app.exception_handler(LLMError)
+    def model_error(_: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, 502)
+
+    api = APIRouter(prefix="/api")
+
+    @api.get("/status")
+    def status() -> dict:
+        facts = ws.facts()
+        return {
+            "version": __version__,
+            "workspace": str(ws.root),
+            "provider": ws.config().llm.provider,
+            "facts": {
+                s: sum(f.status == s for f in facts) for s in ("proposed", "confirmed", "rejected")
+            },
+        }
+
+    @api.get("/settings")
+    def get_settings() -> Settings:
+        return Settings(**ws.config().llm.model_dump(include={"provider", "base_url", "model"}))
+
+    @api.put("/settings")
+    def put_settings(settings: Settings) -> Settings:
+        with lock:
+            config = ws.config()
+            config.llm = config.llm.model_copy(update=settings.model_dump())
+            if settings.provider != "none":
+                build_provider(config.llm)  # fails with a clear message when incomplete
+            ws.save_config(config)
+        return settings
+
+    @api.get("/profile")
+    def get_profile() -> Profile:
+        return ws.profile()
+
+    @api.put("/profile")
+    def put_profile(profile: Profile) -> Profile:
+        with lock:
+            ws.save_profile(profile)
+        return profile
+
+    @api.get("/context")
+    def list_context() -> list[dict]:
+        return [{"name": p.name, "size": p.stat().st_size} for p in ws.context_files()]
+
+    @api.post("/context", status_code=201)
+    def upload(file: UploadFile) -> dict:
+        name = file.filename or ""
+        if Path(name).suffix.lower() not in SUPPORTED:
+            raise HTTPException(415, f"Unsupported type. Use {', '.join(sorted(SUPPORTED))}")
+        content = file.file.read(MAX_BYTES + 1)
+        if len(content) > MAX_BYTES:
+            raise HTTPException(413, "The file is too large")
+        with lock:
+            return {"name": ws.add_context(name, content).name}
+
+    @api.post("/extract")
+    def extract() -> engine.ExtractReport:
+        with lock:
+            return engine.extract(ws, model())
+
+    @api.get("/facts")
+    def list_facts() -> list[Fact]:
+        return ws.facts()
+
+    @api.patch("/facts/{fact_id}")
+    def edit_fact(fact_id: str, edit: FactEdit) -> Fact:
+        with lock:
+            return ws.edit_fact(fact_id, **edit.model_dump(exclude_unset=True))
+
+    @api.post("/facts/{fact_id}/status")
+    def set_status(fact_id: str, change: StatusChange) -> Fact:
+        with lock:
+            return ws.set_status(fact_id, change.status)
+
+    @api.get("/variants")
+    def list_variants() -> list[Variant]:
+        return ws.variants()
+
+    @api.post("/variants", status_code=201)
+    def create_variant(name: str) -> Variant:
+        with lock:
+            if any(v.name == name for v in ws.variants()):
+                raise WorkspaceError(f"A base CV named {name} already exists")
+            ws.application_dir(name)  # validates the name
+            return engine.base_from_archive(ws, name)
+
+    @api.put("/variants/{name}")
+    def put_variant(name: str, variant: Variant) -> Variant:
+        with lock:
+            ws.variant(name)
+            engine.save_selection(ws, variant.model_copy(update={"name": name}))
+            return ws.variant(name)
+
+    @api.get("/variants/{name}/pdf")
+    def variant_pdf(name: str) -> Response:
+        return Response(engine.build(ws, ws.variant(name))[0], media_type="application/pdf")
+
+    def images(cv: Variant) -> list[str]:
+        pages = engine.preview(ws, cv)
+        return [f"data:image/png;base64,{b64encode(page).decode()}" for page in pages]
+
+    @api.get("/variants/{name}/preview")
+    def variant_preview(name: str) -> list[str]:
+        return images(ws.variant(name))
+
+    @api.get("/applications/{name}/preview")
+    def application_preview(name: str) -> list[str]:
+        with lock:
+            return images(ws.application(name))
+
+    @api.get("/applications")
+    def list_applications() -> list[Application]:
+        return ws.applications()
+
+    def view(name: str) -> ApplicationView:
+        application = ws.application(name)
+        report = engine.build(ws, application)[1]
+        return ApplicationView(application=application, job_ad=ws.job_ad(name), report=report)
+
+    @api.post("/applications", status_code=201)
+    def create_application(ad: JobAd) -> ApplicationView:
+        with lock:
+            engine.tailor(ws, model(), ad.name, ad.job_ad)
+            return view(ad.name)
+
+    @api.get("/applications/{name}")
+    def get_application(name: str) -> ApplicationView:
+        with lock:
+            return view(name)
+
+    @api.put("/applications/{name}")
+    def put_application(name: str, application: Application) -> ApplicationView:
+        with lock:
+            ws.application(name)
+            engine.save_selection(ws, application.model_copy(update={"name": name}))
+            return view(name)
+
+    @api.post("/applications/{name}/approve")
+    def approve(name: str) -> ApplicationView:
+        with lock:
+            engine.approve(ws, name)
+            return view(name)
+
+    @api.get("/applications/{name}/pdf")
+    def application_pdf(name: str) -> Response:
+        with lock:
+            pdf, _ = engine.build(ws, ws.application(name))
+        return Response(pdf, media_type="application/pdf")
+
+    @api.api_route("/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+    def unknown(path: str) -> None:
+        raise HTTPException(404, "Not found")
+
+    app.include_router(api)
+    index = static / "index.html"
+    if index.is_file():
+        app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def frontend(path: str) -> FileResponse:
+            candidate = (static / path).resolve()
+            inside = static.resolve() in candidate.parents
+            return FileResponse(candidate if inside and candidate.is_file() else index)
+
+    return app

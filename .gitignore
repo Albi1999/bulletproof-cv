@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+.coverage
+coverage.xml
+
+# Node
+node_modules/
+*.tsbuildinfo
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+
+# Built frontend, produced by `make build`
+backend/src/bulletproof/static/
+
+# Personal data never belongs in this repository
+.env
+/workspace/
+/my-*/
+
+.DS_Store
+.idea/
+.vscode/

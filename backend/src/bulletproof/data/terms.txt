@@ -1,0 +1,182 @@
+# Technical terms, one per line, aliases separated by "|". Pull requests welcome.
+Python
+Java
+JavaScript
+TypeScript
+Go | Golang
+Rust
+C++
+C#
+R
+Scala
+SQL
+Bash
+FastAPI
+Django
+Flask
+Celery
+Pydantic
+SQLAlchemy
+Node.js | NodeJS
+React
+Next.js | NextJS
+Angular
+Vue | Vue.js
+Tailwind
+REST | RESTful
+gRPC
+GraphQL
+WebSocket | WebSockets
+microservices | microservice
+event-driven
+PostgreSQL | Postgres
+pgvector
+MySQL
+MongoDB
+Redis
+Elasticsearch
+OpenSearch
+Qdrant
+Pinecone
+Weaviate
+Milvus
+vector database | vector databases | vector store | vector stores | vector DB
+Neo4j
+knowledge graph | knowledge graphs
+Kafka
+RabbitMQ
+Pub/Sub
+Airflow
+Spark
+Databricks
+Snowflake
+BigQuery
+dbt
+Pandas
+NumPy
+LLM | LLMs | large language model | large language models
+SLM | small language model | small language models
+generative AI | GenAI
+RAG | retrieval-augmented | retrieval augmented generation
+hybrid retrieval | hybrid search
+reranking | reranker | re-ranking
+embeddings | embedding
+agentsc | AI agent | multi-agent
+MCP | Model Context Protocol
+A2A | Agent2Agent
+Google ADK | ADK | Agent Development Kit
+LangChain
+LangGraph
+LlamaIndex
+CrewAI
+AutoGen
+Semantic Kernel
+prompt engineering
+fine-tuning | fine tuning | finetuning
+LoRA | QLoRA
+RLHF
+guardrails | guardrail
+evaluation | evals
+nDCG
+MRR
+OCR
+document parsing
+speech | speech-to-text | ASR
+computer vision
+NLP | natural language processing
+machine learning
+deep learning | deep-learning
+statisticsl
+OpenAI
+Azure OpenAI
+Anthropic | Claude
+Gemini
+Hugging Face | HuggingFace
+Transformers
+Vertex AI
+Bedrock
+SageMaker
+PyTorch
+TensorFlow
+Keras
+scikit-learn | sklearn
+JAX
+vLLM
+TGI
+TensorRT
+Triton
+CUDA
+Ollama
+GPU | GPUs
+model serving | LLM serving
+MLOps
+LLMOps
+MLflow
+Kubeflow
+Weights & Biases | wandb
+Langfuse
+LangSmith
+AWS
+GCP | Google Cloud
+Azure
+GKE
+EKS
+AKS
+Cloud Run
+Container Apps
+Lambda
+serverless
+Docker | containerized | containers | container
+Kubernetes | k8s
+Helm
+Argo CD | ArgoCD
+GitOps
+Terraform
+Bicep
+Pulumi
+Ansible
+infrastructure as code | IaC
+Envoy
+Istio
+API gateway
+CI/CD | continuous integration
+GitLab
+GitHub Actions
+Jenkins
+Git
+Linux
+OpenTelemetry
+Prometheus
+Grafana
+Datadog
+observability
+monitoring
+unit tests | unit test | unit testing
+integration tests | integration test | integration testing
+end-to-end tests | e2e
+security scans | security scanning | SAST | DAST
+blue/green | blue-green
+multi-tenant | multi-tenancy | tenant isolation
+OAuth | OAuth2 | OIDC
+IAM
+GDPR
+AI Act
+SOC 2
+Ruby
+PHP
+Kotlin
+Swift
+Spring Boot
+.NET
+Playwright
+Selenium
+Tableau
+Power BI
+Excel
+Figma
+SEO
+Salesforce
+SAP
+Jira
+Agile | Scrum
+A/B testing
