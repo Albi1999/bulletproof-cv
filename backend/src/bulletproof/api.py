@@ -11,12 +11,12 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from bulletproof import __version__, engine
+from bulletproof import __version__, engine, keys
 from bulletproof.documents import MAX_BYTES, SUPPORTED
-from bulletproof.llm import LLMError, Provider, build_provider
+from bulletproof.llm import LLMError, Provider, Task, build_provider, catalog, key_owner
 from bulletproof.models import Application, Fact, Profile, Variant
 from bulletproof.workspace import Workspace, WorkspaceError
 
@@ -47,6 +47,14 @@ class Settings(BaseModel):
     provider: Literal["none", "api", "command", "demo"]
     base_url: str = ""
     model: str = ""
+    api_key: SecretStr | None = None  # write only; an empty key removes the saved one
+
+
+class SettingsView(BaseModel):
+    provider: str
+    base_url: str
+    model: str
+    saved_keys: list[str]  # who the saved keys belong to, never the keys
 
 
 class ApplicationView(BaseModel):
@@ -96,18 +104,31 @@ def create_app(ws: Workspace, provider: Provider | None = None, static: Path = S
         }
 
     @api.get("/settings")
-    def get_settings() -> Settings:
-        return Settings(**ws.config().llm.model_dump(include={"provider", "base_url", "model"}))
+    def get_settings() -> SettingsView:
+        llm = ws.config().llm.model_dump(include={"provider", "base_url", "model"})
+        return SettingsView(**llm, saved_keys=keys.saved())
 
     @api.put("/settings")
-    def put_settings(settings: Settings) -> Settings:
+    def put_settings(settings: Settings) -> SettingsView:
         with lock:
             config = ws.config()
-            config.llm = config.llm.model_copy(update=settings.model_dump())
+            config.llm = config.llm.model_copy(update=settings.model_dump(exclude={"api_key"}))
             if settings.provider != "none":
                 build_provider(config.llm)  # fails with a clear message when incomplete
             ws.save_config(config)
-        return settings
+            if settings.provider == "api" and settings.api_key is not None:
+                keys.put(key_owner(config.llm), settings.api_key.get_secret_value())
+        return get_settings()
+
+    @api.post("/settings/test")
+    def test_model() -> dict:
+        """Send one short message, so a wrong key or name shows up here and not mid-task."""
+        answer = model().run(Task("test", "You are being tested.", "Answer with the word: ready"))
+        return {"answer": answer.strip()[:100]}
+
+    @api.get("/models")
+    def list_models() -> dict[str, list[str]]:
+        return catalog()
 
     @api.get("/profile")
     def get_profile() -> Profile:

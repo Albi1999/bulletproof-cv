@@ -86,6 +86,23 @@ def test_settings_do_not_accept_commands_or_key_names(client, ws):
     assert ws.config().llm.provider == "demo"
 
 
+def test_a_key_can_be_saved_and_removed_but_never_read(client, ws, tmp_path):
+    body = {"provider": "api", "model": "mistral/some-model", "api_key": "sk-secret"}
+    saved = client.put("/api/settings", json=body)
+    assert saved.json()["saved_keys"] == ["mistral"]
+    assert "sk-secret" not in saved.text + client.get("/api/settings").text
+    assert not [p for p in ws.root.rglob("*") if p.is_file() and b"sk-secret" in p.read_bytes()]
+    kept = client.put("/api/settings", json=body | {"api_key": None})
+    assert kept.json()["saved_keys"] == ["mistral"]
+    removed = client.put("/api/settings", json=body | {"api_key": ""})
+    assert removed.json()["saved_keys"] == []
+
+
+def test_the_model_can_be_tested(client):
+    assert client.post("/api/settings/test").json() == {"answer": "ready"}
+    assert "openai" in client.get("/api/models").json()
+
+
 def test_profile_round_trip(client):
     profile = client.get("/api/profile").json()
     profile["name"] = "Sam"

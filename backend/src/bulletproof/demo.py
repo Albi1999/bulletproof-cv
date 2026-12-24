@@ -68,6 +68,8 @@ class DemoProvider:
     """Answers like a model would, including one invented claim that the rules must catch."""
 
     def run(self, task: Task) -> str:
+        if task.kind == "test":
+            return "ready"
         handler = {"extract": self._extract, "tailor": self._tailor}[task.kind]
         return json.dumps(handler(task.payload))
 

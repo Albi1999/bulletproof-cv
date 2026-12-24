@@ -92,8 +92,8 @@ class Application(Variant):
 
 class LLMConfig(Model):
     provider: Literal["none", "api", "command", "demo"] = "none"
-    base_url: str = ""
-    model: str = ""
+    model: str = ""  # LiteLLM id: provider/model
+    base_url: str = ""  # only for local models, gateways and other custom servers
     api_key_env: str = "BULLETPROOF_API_KEY"  # name of the variable, never the key
     command: list[str] = []
     timeout_seconds: int = 300

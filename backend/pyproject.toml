@@ -9,7 +9,8 @@ authors = [{ name = "Alberto Calabrese" }]
 keywords = ["cv", "resume", "llm", "ats", "local-first", "typst"]
 dependencies = [
     "fastapi>=0.115",
-    "httpx>=0.27",
+    # Earlier releases have security advisories, and 1.107.0 on PyPI was malicious.
+    "litellm>=1.115,<2",
     "pydantic>=2.7",
     "pypdf>=5.0",
     "python-docx>=1.1",
@@ -21,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
+dev = ["httpx>=0.28", "pytest>=8", "pytest-cov>=5", "ruff>=0.6"]
 
 [project.scripts]
 bulletproof = "bulletproof.cli:app"
@@ -35,14 +36,18 @@ packages = ["src/bulletproof"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["ignore:.*ReadOnly.*:UserWarning"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM"]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]  # S: security checks
 ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
 
 [tool.coverage.run]
 source = ["bulletproof"]

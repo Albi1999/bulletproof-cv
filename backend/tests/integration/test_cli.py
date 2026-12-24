@@ -74,3 +74,10 @@ def test_propose_checks_the_evidence(ws, tmp_path):
 def test_build_fails_when_a_rule_is_broken(ready):
     (ready.root / "private_terms.txt").write_text("Northwind\n")
     assert "private term" in run("build", "general", "-w", ready.root, code=1)
+
+
+def test_choosing_a_model(ws):
+    run("model", "ollama_chat/llama", "--base-url", "http://localhost:11434", "-w", ws.root)
+    assert ws.config().llm.model == "ollama_chat/llama"
+    assert "Unknown provider" in run("model", "nonsense/x", "-w", ws.root, code=1)
+    assert ws.config().llm.model == "ollama_chat/llama"

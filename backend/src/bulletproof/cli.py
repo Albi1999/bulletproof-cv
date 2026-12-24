@@ -15,12 +15,12 @@ import uvicorn
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from bulletproof import __version__, engine, rules
+from bulletproof import __version__, engine, keys, rules
 from bulletproof.api import create_app
 from bulletproof.demo import JOB_AD, create_demo
 from bulletproof.documents import DocumentError, read_document
-from bulletproof.llm import LLMError, build_provider
-from bulletproof.models import Application, Fact
+from bulletproof.llm import ApiProvider, LLMError, build_provider, key_owner
+from bulletproof.models import Application, Fact, LLMConfig
 from bulletproof.workspace import Workspace, WorkspaceError
 
 app = typer.Typer(no_args_is_help=True, help="CVs where every bullet has a proof.")
@@ -236,6 +236,27 @@ def approve(name: str, workspace: Root = HERE) -> None:
 
 
 Port = Annotated[int, typer.Option(help="Port on this machine")]
+
+
+@app.command()
+def model(
+    name: Annotated[str, typer.Argument(help="provider/model, for example mistral/mistral-large")],
+    base_url: Annotated[str, typer.Option(help="Only for local models and custom servers")] = "",
+    workspace: Root = HERE,
+) -> None:
+    """Choose the model, and save its API key if you type one."""
+    with friendly_errors():
+        ws = Workspace.open(workspace)
+        config = ws.config()
+        values = {"provider": "api", "model": name, "base_url": base_url}
+        config.llm = LLMConfig(**config.llm.model_dump() | values)
+        ApiProvider(config.llm)  # explains what is wrong before anything is saved
+        ws.save_config(config)
+        if sys.stdin.isatty() and (
+            key := typer.prompt("API key (Enter to skip)", default="", hide_input=True)
+        ):
+            keys.put(key_owner(config.llm), key)
+    typer.echo(f"Using {name}")
 
 
 @app.command()

@@ -17,29 +17,31 @@ Bulletproof CV never sees your account. The provider setting can stay on `none`.
 
 ## 2. An API key or a local model
 
-Any endpoint with the OpenAI chat completions format works. Set the key, then choose the provider
-in Settings or in `config.yaml`:
+[LiteLLM](https://docs.litellm.ai/docs/providers) connects the app to more than a hundred
+providers: OpenAI, Anthropic, Gemini, Mistral, Azure, Bedrock, OpenRouter, Ollama and so on.
+
+In the web interface, open **Settings**, pick a provider and a model, paste the key and choose
+**Save and test**. In the terminal:
 
 ```bash
-export BULLETPROOF_API_KEY=...
-bulletproof serve
+bulletproof model mistral/mistral-large-latest     # asks for the key without showing it
+bulletproof model ollama_chat/your-model --base-url http://localhost:11434
 ```
 
-```yaml
-llm:
-  provider: api
-  base_url: http://localhost:11434/v1   # Ollama; local models need no key
-  model: your-model-name
-```
+A model is always written `provider/name`, as in the LiteLLM documentation. The lists in Settings
+are suggestions, so a model released yesterday works too. For a server that copies the OpenAI
+format, such as vLLM or LM Studio, use the provider `openai` and set the base URL.
 
-| Provider | Base URL |
-|---|---|
-| OpenAI | `https://api.openai.com/v1` |
-| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` |
-| Anthropic | `https://api.anthropic.com/v1` |
-| Ollama | `http://localhost:11434/v1` |
+### Where the key comes from
 
-Anthropic describes its compatible endpoint as meant for testing rather than production use.
+The first one found is used:
+
+1. The environment variable `BULLETPROOF_API_KEY`.
+2. The key you saved in Settings or with `bulletproof model`. It is stored in
+   `~/.config/bulletproof-cv/keys.json`, in plain text, readable only by your user. It belongs to
+   one provider and one host, and is never sent to another.
+3. The provider's own variables, such as `OPENAI_API_KEY`, `GEMINI_API_KEY` or `AWS_PROFILE`.
+   Azure, Bedrock and Vertex AI need several values: the LiteLLM page of each one lists them.
 
 ## 3. Any command
 
